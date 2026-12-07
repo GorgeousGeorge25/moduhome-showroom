@@ -1,0 +1,6 @@
+# originals with DECNO logos (not used by the site; rebuild with tools/fetch_decno.py)
+assets/products/
+logs/
+.claude/
+.DS_Store
+__pycache__/

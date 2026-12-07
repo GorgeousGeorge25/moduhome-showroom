@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ModuHome — SPC floors, wall panels &amp; acoustic panels showroom</title>
+<meta name="description" content="ModuHome showroom: waterproof SPC flooring, SPC wall panels and acoustic slat panels. Browse, visualise and order samples.">
+<meta name="theme-color" content="#f2eee7">
+<link rel="icon" href="assets/brand/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css?v=0.1.8">
+</head>
+<body class="is-loading">
+
+<!-- Preloader -->
+<div class="loader" aria-hidden="true">
+  <div class="loader__planks"><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="loader__word">Modu<em>Home</em></div>
+  <div class="loader__count"><span id="loadCount">0</span>%</div>
+</div>
+
+<div class="cursor" aria-hidden="true"><span class="cursor__label"></span></div>
+
+<!-- Header -->
+<header class="nav" id="nav">
+  <a href="#top" class="brand" aria-label="ModuHome home">
+    <svg class="brand__mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="12" height="26" rx="1"/><rect x="17" y="3" width="12" height="12" rx="1"/><rect x="17" y="17" width="12" height="12" rx="1"/></svg>
+    <span>Modu<em>Home</em></span>
+  </a>
+  <nav class="nav__links" aria-label="Main">
+    <a href="#collections" data-i18n="nav.collections">Collections</a>
+    <a href="#showroom" data-i18n="nav.showroom">Showroom</a>
+    <a href="#visualiser" data-i18n="nav.visualiser">Visualiser</a>
+    <a href="#anatomy" data-i18n="nav.anatomy">Why SPC</a>
+    <a href="#contact" data-i18n="nav.contact">Contact</a>
+  </nav>
+  <div class="nav__tools">
+    <div class="lang" role="group" aria-label="Language">
+      <button type="button" data-lang="lv">LV</button><button type="button" data-lang="en" class="is-on">EN</button>
+    </div>
+    <button type="button" class="samples-btn" id="openSamples" aria-label="Sample list">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16l-1.4 12.2a2 2 0 0 1-2 1.8H7.4a2 2 0 0 1-2-1.8L4 7Z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg>
+      <span data-i18n="nav.samples">Samples</span><b class="badge" id="sampleCount">0</b>
+    </button>
+    <button type="button" class="burger" id="burger" aria-label="Menu" aria-expanded="false"><i></i><i></i></button>
+  </div>
+</header>
+
+<div class="menu" id="menu" aria-hidden="true">
+  <nav>
+    <a href="#collections"><small>01</small><span data-i18n="nav.collections">Collections</span></a>
+    <a href="#showroom"><small>02</small><span data-i18n="nav.showroom">Showroom</span></a>
+    <a href="#visualiser"><small>03</small><span data-i18n="nav.visualiser">Visualiser</span></a>
+    <a href="#anatomy"><small>04</small><span data-i18n="nav.anatomy">Why SPC</span></a>
+    <a href="#contact"><small>05</small><span data-i18n="nav.contact">Contact</span></a>
+  </nav>
+</div>
+
+<main>
+<!-- HERO -->
+<section class="hero" id="top">
+  <div class="hero__media" id="heroMedia"></div>
+  <div class="hero__shade"></div>
+  <div class="hero__inner">
+    <p class="eyebrow hero__eyebrow" data-i18n="hero.eyebrow">Showroom · SPC floors · Wall &amp; acoustic panels</p>
+    <h1 class="hero__title" data-i18n-html="hero.title">Surfaces that<br><em>set the room.</em></h1>
+    <p class="hero__lead" data-i18n="hero.lead">Waterproof rigid-core floors, seamless wall panels and warm acoustic slats — curated in one place, ready to touch.</p>
+    <div class="hero__cta">
+      <a href="#showroom" class="btn btn--light" data-i18n="hero.cta1">Enter the showroom</a>
+      <a href="#visualiser" class="btn btn--ghost" data-i18n="hero.cta2">Design your room</a>
+    </div>
+  </div>
+  <div class="hero__meta">
+    <div class="hero__caption"><small id="heroIdx">01</small><span id="heroName"></span></div>
+    <div class="hero__progress"><i id="heroBar"></i></div>
+  </div>
+  <a href="#collections" class="scroll-cue" aria-label="Scroll"><span></span></a>
+</section>
+
+<!-- MARQUEE -->
+<div class="marquee" aria-hidden="true">
+  <div class="marquee__track" data-i18n-marquee></div>
+</div>
+
+<!-- COLLECTIONS -->
+<section class="collections" id="collections">
+  <header class="sec-head">
+    <p class="eyebrow" data-i18n="col.eyebrow">Three collections</p>
+    <h2 class="sec-title reveal-words" data-i18n-html="col.title">One material language,<br><em>from floor to ceiling.</em></h2>
+  </header>
+  <div class="col-grid" id="colGrid"></div>
+</section>
+
+<!-- ANATOMY -->
+<section class="anatomy" id="anatomy">
+  <div class="anatomy__sticky">
+    <div class="anatomy__text">
+      <p class="eyebrow" data-i18n="ana.eyebrow">Anatomy of a plank</p>
+      <h2 class="sec-title" data-i18n-html="ana.title">Stone core.<br><em>Wood soul.</em></h2>
+      <ol class="layers-list" id="layersList"></ol>
+      <div class="stats">
+        <div><b data-count="100">0</b><span>%</span><p data-i18n="ana.s1">waterproof core</p></div>
+        <div><b data-count="0.5" data-dec="1">0</b><span>mm</span><p data-i18n="ana.s2">wear layer</p></div>
+        <div><b data-count="25">0</b><span>yr</span><p data-i18n="ana.s3">residential lifespan</p></div>
+      </div>
+    </div>
+    <div class="anatomy__visual">
+      <div class="stack" id="stack">
+        <div class="slab" data-l="0"></div>
+        <div class="slab" data-l="1"></div>
+        <div class="slab" data-l="2"></div>
+        <div class="slab" data-l="3"></div>
+        <div class="slab" data-l="4"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SHOWROOM -->
+<section class="showroom" id="showroom">
+  <header class="sec-head sec-head--row">
+    <div>
+      <p class="eyebrow" data-i18n="sr.eyebrow">The showroom</p>
+      <h2 class="sec-title reveal-words" data-i18n-html="sr.title">Browse every <em>surface.</em></h2>
+    </div>
+    <label class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input type="search" id="search" data-i18n-ph="sr.search" placeholder="Search oak, marble, herringbone…" autocomplete="off">
+    </label>
+  </header>
+  <div class="filters" id="catFilters" role="tablist"></div>
+  <div class="filters filters--sub" id="tagFilters"></div>
+  <p class="result-count" id="resultCount"></p>
+  <div class="grid" id="grid"></div>
+  <div class="grid-more"><button class="btn btn--dark" id="loadMore" data-i18n="sr.more">Show more</button></div>
+</section>
+
+<!-- VISUALISER -->
+<section class="visualiser" id="visualiser">
+  <header class="sec-head sec-head--light">
+    <p class="eyebrow" data-i18n="vz.eyebrow">Room visualiser</p>
+    <h2 class="sec-title reveal-words" data-i18n-html="vz.title">Mix floor, wall <em>&amp; sound.</em></h2>
+    <p class="sec-lead" data-i18n="vz.lead">Pick a floor, a feature wall and an acoustic panel. The room updates instantly — drag to look around.</p>
+  </header>
+  <div class="vz">
+    <div class="vz__stage" id="vzStage">
+      <div class="room" id="room">
+        <div class="room__floor face"><i class="tex" id="texFloor"></i></div>
+        <div class="room__back face"><i class="tex" id="texBack"></i><div class="feature" id="feature"><i class="tex" id="texFeature"></i></div></div>
+        <div class="room__left face"><i class="tex" id="texLeft"></i><div class="window"></div></div>
+        <div class="room__right face"><i class="tex" id="texRight"></i></div>
+        <div class="room__ceil face"></div>
+        <div class="room__light"></div>
+      </div>
+      <svg class="sofa" viewBox="0 0 400 160" aria-hidden="true"><path d="M30 70q0-30 30-30h280q30 0 30 30v40H30z" fill="#d9d2c6"/><rect x="10" y="80" width="380" height="55" rx="18" fill="#cfc6b8"/><rect x="40" y="135" width="8" height="18" fill="#3a332b"/><rect x="352" y="135" width="8" height="18" fill="#3a332b"/><rect x="70" y="58" width="120" height="40" rx="12" fill="#e6e0d6"/><rect x="210" y="58" width="120" height="40" rx="12" fill="#e6e0d6"/></svg>
+      <svg class="plant" viewBox="0 0 120 260" aria-hidden="true"><path d="M60 170c-5-40-40-60-50-100 30 10 45 40 50 70 0-50 10-90 35-130 5 50-15 95-30 140 15-30 35-45 55-50-10 35-40 50-55 75" fill="#5f6f52"/><path d="M35 170h50l-8 85H43z" fill="#b9ad9b"/></svg>
+      <div class="vz__hint" data-i18n="vz.hint">Drag to rotate</div>
+    </div>
+    <div class="vz__panel">
+      <div class="vz__tabs" role="tablist">
+        <button class="is-on" data-slot="floor" data-i18n="vz.floor">Floor</button>
+        <button data-slot="wall" data-i18n="vz.wall">Feature wall</button>
+        <button data-slot="acoustic" data-i18n="vz.acoustic">Acoustic</button>
+      </div>
+      <div class="vz__swatches" id="vzSwatches"></div>
+      <div class="vz__current" id="vzCurrent"></div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA / CONTACT -->
+<section class="contact" id="contact">
+  <div class="contact__bg" id="contactBg"></div>
+  <div class="contact__inner">
+    <p class="eyebrow" data-i18n="ct.eyebrow">Visit · Touch · Order</p>
+    <h2 class="sec-title reveal-words" data-i18n-html="ct.title">Feel it under <em>your feet.</em></h2>
+    <p class="sec-lead" data-i18n="ct.lead">Add up to 8 samples to your list and we will prepare them for pick-up or delivery.</p>
+    <div class="hero__cta">
+      <button class="btn btn--light" data-open-samples data-i18n="ct.cta">Open my sample list</button>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="footer">
+  <div class="footer__brand">
+    <a href="#top" class="brand"><svg class="brand__mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="12" height="26" rx="1"/><rect x="17" y="3" width="12" height="12" rx="1"/><rect x="17" y="17" width="12" height="12" rx="1"/></svg><span>Modu<em>Home</em></span></a>
+    <p data-i18n="ft.tag">Floors, walls and acoustics for calm, modern homes.</p>
+  </div>
+  <div class="footer__cols">
+    <div><h4 data-i18n="ft.products">Products</h4><a href="#showroom" data-filter-link="floor" data-i18n="cat.floor">SPC flooring</a><a href="#showroom" data-filter-link="wall" data-i18n="cat.wall">SPC wall panels</a><a href="#showroom" data-filter-link="acoustic" data-i18n="cat.acoustic">Acoustic panels</a></div>
+    <div><h4 data-i18n="ft.contact">Contact</h4><a id="ftMail" href="#"></a><span id="ftPhone"></span></div>
+  </div>
+  <p class="footer__credit"><span data-i18n="ft.credit">Products manufactured by DECNO Group. Product photography © DECNO.</span> <span>© <span id="year"></span> ModuHome</span></p>
+</footer>
+
+<!-- Quick view -->
+<div class="qv" id="qv" role="dialog" aria-modal="true" aria-labelledby="qvTitle" hidden>
+  <div class="qv__backdrop" data-close></div>
+  <div class="qv__panel">
+    <button class="qv__close" data-close aria-label="Close"><i></i><i></i></button>
+    <div class="qv__media">
+      <div class="qv__zoom" id="qvZoom"><img id="qvImg" alt=""></div>
+      <button class="qv__nav qv__nav--prev" id="qvPrev" aria-label="Previous image">‹</button>
+      <button class="qv__nav qv__nav--next" id="qvNext" aria-label="Next image">›</button>
+      <div class="qv__thumbs" id="qvThumbs"></div>
+      <span class="qv__zoomhint" data-i18n="qv.zoom">Hover or tap to zoom</span>
+    </div>
+    <div class="qv__info">
+      <p class="eyebrow" id="qvCat"></p>
+      <h3 id="qvTitle"></h3>
+      <div class="chips" id="qvTags"></div>
+      <p class="qv__desc" id="qvDesc"></p>
+      <div class="qv__block" id="qvColorsWrap"><h4 data-i18n="qv.colors">Colour range</h4><div class="qv__colors" id="qvColors"></div></div>
+      <div class="qv__block" id="qvSpecsWrap"><h4 data-i18n="qv.specs">Specifications</h4><dl class="specs" id="qvSpecs"></dl></div>
+      <div class="qv__actions">
+        <button class="btn btn--dark" id="qvAdd"></button>
+        <button class="btn btn--line" id="qvTry" data-i18n="qv.try">Try in visualiser</button>
+      </div>
+      <a class="qv__src" id="qvSrc" target="_blank" rel="noopener" data-i18n="qv.src">Manufacturer's product page ↗</a>
+    </div>
+  </div>
+</div>
+
+<!-- Samples drawer -->
+<aside class="drawer" id="drawer" aria-hidden="true" aria-labelledby="drawerTitle">
+  <div class="drawer__backdrop" data-close-drawer></div>
+  <div class="drawer__panel">
+    <header><h3 id="drawerTitle" data-i18n="sm.title">Your sample list</h3><button class="qv__close" data-close-drawer aria-label="Close"><i></i><i></i></button></header>
+    <ul class="drawer__list" id="sampleList"></ul>
+    <p class="drawer__empty" id="sampleEmpty" data-i18n="sm.empty">No samples yet. Tap “+ Sample” on any product.</p>
+    <form class="drawer__form" id="sampleForm">
+      <label><span data-i18n="sm.name">Name</span><input name="name" required autocomplete="name"></label>
+      <label><span data-i18n="sm.email">E-mail</span><input name="email" type="email" required autocomplete="email"></label>
+      <label><span data-i18n="sm.phone">Phone</span><input name="phone" type="tel" autocomplete="tel"></label>
+      <label><span data-i18n="sm.note">Note (room, m², timing)</span><textarea name="note" rows="3"></textarea></label>
+      <button class="btn btn--dark btn--full" type="submit" data-i18n="sm.send">Request samples</button>
+      <p class="drawer__fine" data-i18n="sm.fine">Opens your e-mail app with the list filled in — nothing is sent until you press send there.</p>
+    </form>
+  </div>
+</aside>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="bgload" aria-hidden="true"><i id="bgBar"></i></div>
+<div class="bgpill" id="bgPill" aria-hidden="true"><b></b><span></span></div>
+
+<script src="js/config.js?v=0.1.8"></script>
+<script src="data/products.js?v=0.1.8"></script>
+<script src="js/i18n.js?v=0.1.8"></script>
+<script src="js/app.js?v=0.1.8"></script>
+</body>
+</html>

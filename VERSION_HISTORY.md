@@ -1,0 +1,66 @@
+# ModuHome showroom — version history
+
+## HANDOVER (read this first)
+- **What it is:** a static, animated, responsive showroom website for ModuHome covering SPC flooring, SPC wall panels and acoustic panels. Products and photos come from decnofloorings.com (manufacturer DECNO). The user says the customer has approval to use and alter the photos.
+- **How to open:** double-click `index.html` in a normal browser. There's no build step and no outside libraries; it works offline. To preview inside Claude's browser pane, use `.claude/launch.json` (a Python web server on 127.0.0.1:8765, test only; stop it afterwards).
+- **The showroom unit is a DESIGN CODE** (e.g. DN5603-53), read from the code printed on each photo. Decno repeats the same photos under many SEO page names, so photos are de-duplicated by content. That gives 138 designs: 77 floor, 50 wall, 11 acoustic.
+- **Names:** each design gets a showroom name from its measured colour (e.g. "Honey Oak" / LV "Medus ozols"). Real veneer names are kept. Manual overrides live in `NAME_OVERRIDES` in `tools/build_data.py`.
+- **Logos:** the user chose method **C (crop)**. Every square photo is cropped to its bottom-right 85.5% and scaled back, which removes both DECNO logo styles (orange square; white label on acoustic). All 493 cropped photos were checked on contact sheets, and no logo remains. Wide images (banners/diagrams) and spec-table screenshots are excluded from the site.
+- **Files:**
+  - `index.html`, `css/style.css`, `js/app.js` (all behaviour), `js/i18n.js` (EN/LV strings, names, product types, spec labels).
+  - `js/config.js`: **the e-mail and phone are placeholders and must be replaced**; also `showManufacturerLink` (off).
+  - `data/products.json` is the raw download; `data/products.js` is generated and is what the site reads.
+  - `assets/products/` holds the original downloads (with logos, 246 MB; kept so everything can be rebuilt). `assets/clean/` holds the cropped copies the site uses. `assets/thumbs/` has the 600px thumbnails, `assets/textures/` the visualiser texture crops, `assets/brand/` the favicon.
+  - `tools/fetch_decno.py` is the polite downloader (`--colors` would also download colour swatches; not done, the user hasn't approved it).
+  - `tools/remove_logo.py apply crop assets/products assets/clean` removes the logos.
+  - `tools/build_data.py --images assets/clean` builds the data, thumbnails and textures, and reads codes via `tools/ocr_codes.swift` (Apple Vision, on-device).
+  - Hand picks (`HERO_PICKS`, `COVER_PICKS`, `TEXTURE_PICKS`, `EXCLUDE_IMAGES`) are at the top of `build_data.py`.
+  - `logs/` has one log per tool run.
+- **Full rebuild:** `python3 -I tools/fetch_decno.py` → `python3 -I tools/remove_logo.py apply crop assets/products assets/clean` → `python3 -I tools/build_data.py --images assets/clean`. Then bump `?v=` in `index.html`.
+- **Loading (v0.1.8):**
+  - The intro screen waits only for the first hero photo and the 3 collection covers (6 s at most).
+  - Everything else preloads in the background, 4 pictures at a time, in page order (`preload()` / `startBackground()` in `js/app.js`). Phones preload ~188 pictures (~14 MB), desktops ~294; data-saver/2G connections preload only the essentials.
+  - Feedback: a thin top bar plus a "Loading images n / total" pill (shown only if loading takes over 1.5 s). Every picture has a shimmer placeholder (`.ph`, `.ph-img`) until it arrives, or an "Image unavailable" note if it fails. Spinners show on the quick-view photo and on the visualiser room. The hero waits (pulsing line) if the next slide isn't loaded yet.
+- **Delivery:** `index.html` alone does NOT work. The customer needs the whole folder (as a zip) or a hosted copy. `assets/products/` (the originals with logos) is not needed by the site and should be left out.
+- **Open items:** real e-mail and phone in `js/config.js`; hosting/deployment (not started); optional colour-swatch download; optional self-hosted web fonts (the site currently uses the system serif and sans fonts).
+
+## Versions (newest first)
+
+### v0.1.8 — 2026-12-07
+- Priority loading, a background preload queue and loading feedback (top bar, pill, shimmer placeholders, spinners, error placeholder, hero waits for its next photo). New EN/LV strings `load.bg` / `load.err`. `?v=` bumped to 0.1.8.
+- Tested over a simulated slow connection (~1.5 Mbit/s per picture plus 250 ms delay, a 127.0.0.1 test server that has since been stopped) at desktop and 375 px mobile, in EN and LV. Checked:
+  - the queue finishes (294/294) and the pill hides itself;
+  - every card leaves its shimmer state;
+  - the swatch tab switch jumps the queue;
+  - the quick-view spinner appears and clears;
+  - a missing picture shows "Image unavailable".
+- NOT tested: opening `index.html` directly as a file (headless browser unavailable here), Safari, real phones.
+
+### v0.1.7 — 2026-12-07
+- Tested at desktop (1440×900) and mobile (375×812) in Claude's browser pane, both EN and LV. Fixed:
+  - language toggle contrast
+  - hidden-button CSS override
+  - toast peeking at the bottom of the screen
+  - stale cache (added `?v=` tags)
+  - visualiser room geometry rebuilt as a proper 3D box, with clean texture crops
+  - header overflowing on mobile
+  - menu close button hidden after scrolling
+  - mobile swatch list height
+  - layer stack clipping
+  - spec label translations
+  - hero text fading on scroll
+- Manufacturer link made optional (off by default).
+
+### v0.1.0–0.1.6 — 2026-12-07
+- First build:
+  - preloader
+  - hero slideshow (clip-path wipe and Ken Burns)
+  - marquee
+  - three collection cards with parallax
+  - scroll-driven exploded "anatomy of a plank"
+  - showroom grid (category and style filters, search across EN/LV names and codes, load more)
+  - quick view (gallery, hover/tap zoom, swipe, specs)
+  - 3D CSS room visualiser (floor / feature wall / acoustic wall, drag to rotate)
+  - sample list (localStorage, max 8, mailto form)
+  - EN/LV switch, custom cursor, mobile menu, reduced-motion support
+- Downloaded 115 Decno pages (625 files, 246 MB). The logo-removal comparison (A delogo / B clone / C crop) led the user to choose C. Products were restructured per design code using OCR.
