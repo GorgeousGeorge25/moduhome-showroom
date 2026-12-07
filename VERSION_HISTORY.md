@@ -22,10 +22,24 @@
   - Everything else preloads in the background, 4 pictures at a time, in page order (`preload()` / `startBackground()` in `js/app.js`). Phones preload ~188 pictures (~14 MB), desktops ~294; data-saver/2G connections preload only the essentials.
   - Feedback: a thin top bar plus a "Loading images n / total" pill (shown only if loading takes over 1.5 s). Every picture has a shimmer placeholder (`.ph`, `.ph-img`) until it arrives, or an "Image unavailable" note if it fails. Spinners show on the quick-view photo and on the visualiser room. The hero waits (pulsing line) if the next slide isn't loaded yet.
 - **Live site (GitHub Pages):** https://gorgeousgeorge25.github.io/moduhome-showroom/ — repo https://github.com/GorgeousGeorge25/moduhome-showroom (PUBLIC, branch `main`, served from root; `.nojekyll` present). To update: commit, then `git push` (SSH push failed here, so the remote is HTTPS; push with `git -c credential.helper='!gh auth git-credential' push`). Pages rebuilds in ~2 min. `.gitignore` keeps `assets/products/`, `logs/` and `.claude/` out of the repo.
+- **Photo room tool (v0.3.0, `room-tool/`, standalone — not yet linked from or merged into the showroom):** the visitor uploads a room photo, taps floor/walls, picks a ModuHome surface; it is drawn in true perspective with the photo's own lighting. Everything runs in the browser; photos are never uploaded.
+  - **Needs a web server** (GitHub Pages or `.claude/launch.json` → http://127.0.0.1:8765/room-tool/); opening `room-tool/index.html` by double-click will NOT load the model.
+  - `room-tool/js/sam-worker.js`: segmentation in a Web Worker with **SlimSAM-77** (Apache-2.0, `room-tool/models/slimsam/`, from huggingface.co/Xenova/slimsam-77-uniform) on **ONNX Runtime Web 1.31.1** (MIT, `room-tool/vendor/`). SegFormer/ADE20K (used by the open-source HF floor visualisers) was rejected: NVIDIA non-commercial licence.
+  - `room-tool/js/room.js`: each tap = its own SAM region; a surface = added regions minus removed regions (`compose`). Masks refined with a guided filter. Eye level from the vanishing point of the old floor's lines (`estimateHorizon`), else 0.3·focal above the floor's back edge. Wall planes from RANSAC lines on the wall/floor contact (`buildPlanes`, ≤4 planes; no contact visible → wall facing the camera). **User rule: planks/tiles are always square to the walls** (`wallAxis()`: fitted wall plane → floor back edge → old floor lines → facing wall); the visitor only chooses "Along the wall / Toward the wall".
+  - `room-tool/js/render.js`: WebGL2 per-pixel ray casting onto the floor / wall planes; planks laid row by row from the marked rows with random stagger, 1.22 m planks, thin bevel joints; tiles 0.61 m (floor) and 1.22×2.44 m sheets (walls). Lighting = masked blur of the photo's luminance, normalised.
+  - Materials: **only photos shot straight-on (perpendicular)** — 30 floors + 26 wall panels, hand-picked from contact sheets of all 284 photos. Built by `python3 -I tools/build_room_materials.py` (crop the code strip, flatten lighting, crop planks to hand-marked seams in `SEAMS`) → `room-tool/materials/` + `room-tool/js/materials.js`. Angled close-ups, room shots, herringbone/diagonal planks, subway tile and acoustic slats are NOT included (they would tile wrongly).
 - **Delivery:** `index.html` alone does NOT work. The customer needs the whole folder (as a zip) or a hosted copy. `assets/products/` (the originals with logos) is not needed by the site and should be left out.
 - **Open items:** real e-mail and phone in `js/config.js`; hosting/deployment (not started); optional colour-swatch download; optional self-hosted web fonts (the site currently uses the system serif and sans fonts).
 
 ## Versions (newest first)
+
+### v0.3.0 — 2026-12-07
+- New standalone **photo room tool** in `room-tool/` (see handover). Upload a photo (or try 4 demo rooms) → floor found automatically → tap to add/remove areas, tap walls → pick a floor and a wall panel → compare slider, save as JPG. EN/LV.
+- Downloaded (user approved, ~29 MB): SlimSAM-77 quantized ONNX (8.9 + 4.9 MB) + configs; ONNX Runtime Web 1.31.1 wasm build (14.8 MB) + licence.
+- New `tools/build_room_materials.py` (log in `logs/room-materials-*.log`).
+- Floor pattern locked square to the walls (user feedback: panels are never laid at a random angle).
+- **Tested** in Claude's browser pane (Chromium) at 1280×800 and 375×812: all 4 demo rooms, walls on both sides of a door, a 4032×3024 photo (whole scan 3.6 s, each tap < 1 s, 1600 px working size), no console errors.
+- **NOT tested:** real phone photos from a real phone, Safari/iOS, Firefox, the remove (−) tool on a rug, the LV texts on screen, very dark rooms. Eye level is a guess when the old floor shows no lines running away from the camera — then the sliders under "Fine-tune perspective" are needed.
 
 ### v0.2.5 — 2026-12-07
 - **03 decor film:**
