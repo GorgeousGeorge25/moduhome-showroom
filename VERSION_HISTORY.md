@@ -21,10 +21,14 @@
   - The intro screen waits only for the first hero photo and the 3 collection covers (6 s at most).
   - Everything else preloads in the background, 4 pictures at a time, in page order (`preload()` / `startBackground()` in `js/app.js`). Phones preload ~188 pictures (~14 MB), desktops ~294; data-saver/2G connections preload only the essentials.
   - Feedback: a thin top bar plus a "Loading images n / total" pill (shown only if loading takes over 1.5 s). Every picture has a shimmer placeholder (`.ph`, `.ph-img`) until it arrives, or an "Image unavailable" note if it fails. Spinners show on the quick-view photo and on the visualiser room. The hero waits (pulsing line) if the next slide isn't loaded yet.
+- **Live site (GitHub Pages):** https://gorgeousgeorge25.github.io/moduhome-showroom/ — repo https://github.com/GorgeousGeorge25/moduhome-showroom (PUBLIC, branch `main`, served from root; `.nojekyll` present). To update: commit, then `git push` (SSH push failed here, so the remote is HTTPS; push with `git -c credential.helper='!gh auth git-credential' push`). Pages rebuilds in ~2 min. `.gitignore` keeps `assets/products/`, `logs/` and `.claude/` out of the repo.
 - **Delivery:** `index.html` alone does NOT work. The customer needs the whole folder (as a zip) or a hosted copy. `assets/products/` (the originals with logos) is not needed by the site and should be left out.
 - **Open items:** real e-mail and phone in `js/config.js`; hosting/deployment (not started); optional colour-swatch download; optional self-hosted web fonts (the site currently uses the system serif and sans fonts).
 
 ## Versions (newest first)
+
+### v0.1.9 — 2026-12-07
+- Published to GitHub as a public repo and hosted on GitHub Pages. Live site checked: all 290 background pictures loaded with 0 errors, and the counter hid itself. The e-mail and phone are still placeholders on the live site.
 
 ### v0.1.8 — 2026-12-07
 - Priority loading, a background preload queue and loading feedback (top bar, pill, shimmer placeholders, spinners, error placeholder, hero waits for its next photo). New EN/LV strings `load.bg` / `load.err`. `?v=` bumped to 0.1.8.
