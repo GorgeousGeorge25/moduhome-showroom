@@ -61,6 +61,24 @@
     if (e.isIntersecting) { e.target.classList.add("is-shown"); io.unobserve(e.target); }
   }), { threshold: 0.12, rootMargin: "0px 0px -6% 0px" });
 
+  /* ---------------- back button / swipe-back closes overlays ----------------
+     Opening the quick view, sample list or menu adds a history entry, so Android's back button,
+     iOS Safari's swipe-back and the browser back button close the overlay instead of leaving the page. */
+  const overlays = []; // open overlays, newest last
+  const isOpen = name => overlays.some(o => o.name === name);
+  function overlayOpened(name, close) {
+    overlays.push({ name, close });
+    history.pushState({ moduOverlay: name, n: overlays.length }, "");
+  }
+  function overlayClose(name) { // close buttons: step back through history; popstate does the closing
+    const top = overlays[overlays.length - 1];
+    if (top && top.name === name && history.state && history.state.moduOverlay === name) { history.back(); return true; }
+    const i = overlays.findIndex(o => o.name === name); if (i >= 0) overlays.splice(i, 1);
+    return false;
+  }
+  addEventListener("popstate", () => { const top = overlays.pop(); if (top) top.close(); });
+  if (history.state && history.state.moduOverlay) history.replaceState(null, ""); // reloaded while an overlay was open
+
   /* ---------------- image loading: cache, background queue, feedback ----------------
      Works from file:// too (plain Image objects, no fetch).
      1. loader waits only for what the first screen needs (first hero photo + 3 collection covers)
@@ -188,7 +206,7 @@
     preload([...DATA.hero.slice(1).map(h => h.img), ...$$("#grid .card__media img:not(.alt)").map(i => i.getAttribute("src")),
       ...vzTex, ...first, contactSrc], true);
     want(contactSrc).then(ok => ok && ($("#contactBg").style.backgroundImage = `url('${contactSrc}')`));
-    const decor = byId[vz.floor]; if (decor) want(texOf(decor).img).then(ok => ok && ($('.slab[data-l="2"]').style.backgroundImage = `url('${texOf(decor).img}')`));
+    const decor = byId[vz.floor]; if (decor) { decorSrc = texOf(decor).img; want(decorSrc).then(ok => ok && setDecor()); }
     if (slowNet) return; // data saver / 2G: everything else loads only when scrolled to
     preload(P.map(p => p.imgs[0].t)); // every card thumbnail, so filters and "Show more" are instant
     if (innerWidth < 640) return;     // phones stop here (~12 MB); desktops also warm hover photos and textures
@@ -254,28 +272,29 @@
     setCat(a.dataset.cat || a.dataset.filterLink);
   });
 
-  /* ---------------- anatomy ---------------- */
+  /* ---------------- anatomy ----------------
+     One row per layer, top (UV) to bottom (underlay): a 3D plate with its number printed on it,
+     and the name + description right next to it. Scrolling explodes the stack apart. */
+  let decorSrc = "";
+  const setDecor = () => { const d = $('.layer[data-k="2"] .plate'); if (d) d.style.backgroundImage = `url('${decorSrc}')`; };
   function buildLayers() {
     const L = t("layers");
-    $("#layersList").innerHTML = L.map(([b, s]) => `<li><div><b>${b}</b><small>${s}</small></div></li>`).join("");
-    const labels = [...L].reverse(); // slab 0 = bottom (underlay)
-    $$(".slab").forEach((s, i) => (s.dataset.label = labels[i][0]));
+    $("#layers").innerHTML = L.map(([b, s], i) => `<li class="layer" data-k="${i}" style="--i:${i}">
+      <div class="layer__plate" aria-hidden="true"><div class="plate"><i class="fx"></i><span class="plate__n">0${i + 1}</span><i class="edge"></i><i class="edge edge--r"></i></div></div>
+      <div class="layer__txt"><span class="layer__n">0${i + 1}</span><div><b>${b}</b><small>${s}</small></div></div></li>`).join("");
+    if (decorSrc && READY.has(decorSrc)) setDecor();
   }
   function anatomyScroll() {
-    const sec = $("#anatomy"); const r = sec.getBoundingClientRect();
-    const mobile = innerWidth <= 900;
-    const span = mobile ? innerHeight + r.height : r.height - innerHeight;
-    let p = mobile ? (innerHeight - r.top) / span : -r.top / span;
+    const sec = $("#anatomy"), r = sec.getBoundingClientRect();
+    const pinned = innerWidth > 900 && innerHeight > 620;
+    // pinned (desktop): explode during the first 55% of the pinned scroll; phones: while the section scrolls into view
+    let p = pinned ? -r.top / Math.max(1, r.height - innerHeight) / 0.55 : (innerHeight - r.top) / (innerHeight * 0.75);
     p = Math.min(1, Math.max(0, p));
-    const ex = Math.min(1, p / 0.55);                          // explode
-    const e = 1 - Math.pow(1 - ex, 3);
-    $$(".slab").forEach((s, i) => {
-      s.style.setProperty("--z", (i * 6 + e * i * (mobile ? 30 : 62)).toFixed(1));
-      s.style.setProperty("--lo", e > 0.6 ? 1 : 0);
-    });
-    $("#stack").style.transform = `rotateX(${58 - e * 6}deg) rotateZ(${-34 + p * 16}deg)`;
-    const active = Math.min(4, Math.floor(p * 5.2));
-    $$("#layersList li").forEach((li, i) => li.classList.toggle("is-on", mobile || i <= active));
+    const e = 1 - Math.pow(1 - p, 3);
+    const L = $("#layers"), row = L.firstElementChild;
+    L.style.setProperty("--e", e.toFixed(3));
+    L.classList.toggle("is-live", e > 0.6 && r.bottom > 0 && r.top < innerHeight); // per-layer animations only while opened and on screen
+    if (row) L.style.setProperty("--rh", row.offsetHeight + "px");
   }
   let counted = false;
   function countUp() {
@@ -306,11 +325,18 @@
       return `<button class="chip ${state.cat === c ? "is-on" : ""}" data-c="${c}" role="tab" aria-selected="${state.cat === c}">${t("cat." + c)} <sup>${n}</sup></button>`;
     }).join("");
     const pool = P.filter(p => state.cat === "all" || p.cat === state.cat);
-    const tags = [...new Set(pool.flatMap(p => p.tags))];
-    $("#tagFilters").innerHTML = tags.length > 1 ? tags.map(g => `<button class="chip ${state.tag === g ? "is-on" : ""}" data-g="${g}">${t("tag." + g)}</button>`).join("") : "";
+    const freq = {}; pool.forEach(p => p.tags.forEach(g => (freq[g] = (freq[g] || 0) + 1)));
+    const tags = Object.keys(freq).sort((a, b) => freq[b] - freq[a]); // most common styles first
+    // long lists (all categories) show the top 5 plus a "+N more" chip instead of scrolling sideways
+    const FEW = 5, long = tags.length > FEW + 1;
+    let shown = long && !state.tagsAll ? tags.slice(0, FEW) : tags;
+    if (state.tag && !shown.includes(state.tag)) shown = [...shown, state.tag];
+    $("#tagFilters").innerHTML = tags.length > 1 ? shown.map(g => `<button class="chip ${state.tag === g ? "is-on" : ""}" data-g="${g}">${t("tag." + g)}</button>`).join("") +
+      (long ? `<button class="chip chip--more" data-more>${state.tagsAll ? t("sr.less") : t("sr.moretags", { n: tags.length - shown.length })}</button>` : "") : "";
   }
   $("#catFilters").addEventListener("click", e => { const b = e.target.closest("[data-c]"); if (b) setCat(b.dataset.c, false); });
   $("#tagFilters").addEventListener("click", e => {
+    if (e.target.closest("[data-more]")) { state.tagsAll = !state.tagsAll; buildFilters(); return; }
     const b = e.target.closest("[data-g]"); if (!b) return;
     state.tag = state.tag === b.dataset.g ? null : b.dataset.g; buildFilters(); renderGrid(true);
   });
@@ -318,7 +344,7 @@
   $("#search").addEventListener("input", e => { clearTimeout(qTimer); qTimer = setTimeout(() => { state.q = e.target.value; renderGrid(true); }, 160); });
   function setCat(c, scroll = true) {
     if (!c) return;
-    state.cat = c; state.tag = null; buildFilters(); renderGrid(true);
+    state.cat = c; state.tag = null; state.tagsAll = false; buildFilters(); renderGrid(true);
     if (scroll) $("#showroom").scrollIntoView({ behavior: reduce ? "auto" : "smooth" });
   }
   function cardHTML(p) {
@@ -373,15 +399,19 @@
     settleImgs($("#qv"));
     preload(qvP.imgs.map(im => im.f), true); // the other large photos of this design, next in line
     showQVImg(0); syncQVAdd(); $("#qvTry").hidden = !qvP.tex;
+    clearTimeout(qvHideT); $(".qv__panel").scrollTop = 0;
     qv.hidden = false; document.body.classList.add("no-scroll");
     requestAnimationFrame(() => qv.classList.add("is-open"));
-    $(".qv__close", qv).focus();
+    $(".qv__close", qv).focus({ preventScroll: true });
+    if (!isOpen("qv")) overlayOpened("qv", closeQVNow);
   }
-  function closeQV() {
+  let qvHideT;
+  const closeQV = () => overlayClose("qv") || closeQVNow();
+  function closeQVNow() {
     const qv = $("#qv"); qv.classList.remove("is-open"); $("#qvZoom").classList.remove("is-zoom");
     document.body.classList.remove("no-scroll");
-    setTimeout(() => (qv.hidden = true), 450);
-    lastFocus && lastFocus.focus && lastFocus.focus();
+    clearTimeout(qvHideT); qvHideT = setTimeout(() => (qv.hidden = true), 450);
+    lastFocus && lastFocus.focus && lastFocus.focus({ preventScroll: true });
   }
   function showQVImg(i) {
     qvI = (i + qvP.imgs.length) % qvP.imgs.length;
@@ -452,6 +482,29 @@
     });
   }
 
+  function swipeClose(panel, axis, close, skip) {
+    let s0 = null, d = 0;
+    panel.addEventListener("touchstart", e => {
+      if (innerWidth > 900 || (skip && skip(e))) { s0 = null; return; }
+      const tt = e.touches[0]; s0 = [tt.clientX, tt.clientY]; d = 0;
+    }, { passive: true });
+    panel.addEventListener("touchmove", e => {
+      if (!s0) return;
+      const tt = e.touches[0], dx = tt.clientX - s0[0], dy = tt.clientY - s0[1];
+      d = axis === "y" ? dy : dx;
+      const other = axis === "y" ? Math.abs(dx) : Math.abs(dy);
+      if (d <= 0 || other > Math.abs(d) || (axis === "y" && panel.scrollTop > 0)) { d = 0; panel.style.transform = ""; return; }
+      panel.style.transition = "none";
+      panel.style.transform = axis === "y" ? `translateY(${d}px)` : `translateX(${d}px)`;
+    }, { passive: true });
+    panel.addEventListener("touchend", () => {
+      if (!s0) return; s0 = null;
+      panel.style.transition = ""; panel.style.transform = "";
+      if (d > 110) close();
+    });
+  }
+  swipeClose($(".qv__panel"), "y", () => closeQV(), e => $(".qv__panel").scrollTop > 0 || !!e.target.closest(".qv__zoom.is-zoom,.qv__thumbs,.qv__colors"));
+
   /* ---------------- samples ---------------- */
   let samples = JSON.parse(localStorage.getItem("modu.samples") || "[]").filter(id => byId[id]);
   const MAX = CFG.maxSamples || 8;
@@ -478,8 +531,17 @@
   }
   $("#sampleList").addEventListener("click", e => { const b = e.target.closest("[data-rm]"); if (b) toggleSample(b.dataset.rm); });
   const drawer = $("#drawer");
-  const openDrawer = () => { drawer.classList.add("is-open"); drawer.setAttribute("aria-hidden", "false"); document.body.classList.add("no-scroll"); };
-  const closeDrawer = () => { drawer.classList.remove("is-open"); drawer.setAttribute("aria-hidden", "true"); document.body.classList.remove("no-scroll"); };
+  const openDrawer = () => {
+    const fromMenu = isOpen("menu");
+    if (fromMenu) closeMenuNow(true); // opened from the menu: the drawer takes over the menu's history entry
+    drawer.classList.add("is-open"); drawer.setAttribute("aria-hidden", "false"); document.body.classList.add("no-scroll");
+    if (isOpen("drawer")) return;
+    if (fromMenu) { overlays.push({ name: "drawer", close: closeDrawerNow }); history.replaceState({ moduOverlay: "drawer", n: overlays.length }, ""); }
+    else overlayOpened("drawer", closeDrawerNow);
+  };
+  const closeDrawerNow = () => { drawer.classList.remove("is-open"); drawer.setAttribute("aria-hidden", "true"); document.body.classList.remove("no-scroll"); };
+  const closeDrawer = () => overlayClose("drawer") || closeDrawerNow();
+  swipeClose($(".drawer__panel"), "x", () => closeDrawer(), e => !!e.target.closest("input,textarea"));
   $("#openSamples").addEventListener("click", openDrawer);
   $$("[data-open-samples]").forEach(b => b.addEventListener("click", openDrawer));
   $$("[data-close-drawer]").forEach(b => b.addEventListener("click", closeDrawer));
@@ -600,12 +662,23 @@
   addEventListener("resize", () => { sizeRoom(); onScroll(); });
 
   const burger = $("#burger"), menu = $("#menu");
-  const setMenu = open => {
+  const menuNow = open => {
     burger.setAttribute("aria-expanded", open); menu.classList.toggle("is-open", open); nav.classList.remove("is-hidden");
     menu.setAttribute("aria-hidden", !open); document.body.classList.toggle("menu-open", open); document.body.classList.toggle("no-scroll", open);
   };
+  let menuGo = null; // section to scroll to once the menu has closed
+  function closeMenuNow(silent) {
+    menuNow(false);
+    if (silent) { const i = overlays.findIndex(o => o.name === "menu"); if (i >= 0) overlays.splice(i, 1); }
+    if (menuGo) { const el = document.querySelector(menuGo); menuGo = null; el && setTimeout(() => el.scrollIntoView({ behavior: reduce ? "auto" : "smooth" }), 60); }
+  }
+  const setMenu = open => {
+    if (open) { menuNow(true); overlayOpened("menu", closeMenuNow); }
+    else overlayClose("menu") || closeMenuNow();
+  };
   burger.addEventListener("click", () => setMenu(!menu.classList.contains("is-open")));
-  $$("#menu a").forEach(a => a.addEventListener("click", () => setMenu(false)));
+  // menu links: close the menu (which also undoes its history entry), then scroll — no extra "#hash" entry
+  $$("#menu a").forEach(a => a.addEventListener("click", e => { e.preventDefault(); menuGo = a.getAttribute("href"); setMenu(false); }));
 
   if (finePointer && !reduce) {
     const cur = $(".cursor"), lab = $(".cursor__label"); let mx = -100, my = -100, cx = -100, cy = -100;
@@ -629,7 +702,6 @@
   $("#year").textContent = new Date().getFullYear();
   $("#ftMail").textContent = CFG.email; $("#ftMail").href = "mailto:" + CFG.email; $("#ftPhone").textContent = CFG.phone;
   const contactSrc = DATA.contactBg || (DATA.hero[1] || DATA.hero[0] || {}).img || "";
-  $$(".slab").forEach(s => s.insertAdjacentHTML("beforeend", '<i class="edge"></i>'));
   applyLang(); applyRoom(); sizeRoom(); onScroll();
   runLoader(() => { buildHero(); startBackground(); setTimeout(() => $(".hero__title") && $(".hero__title").classList.add("is-shown"), 200); });
 })();

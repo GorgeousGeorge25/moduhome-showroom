@@ -27,6 +27,35 @@
 
 ## Versions (newest first)
 
+### v0.2.0 — 2026-12-07
+- **Readability:**
+  - small accent text uses a darker shade (`--accent-ink`) on light backgrounds;
+  - the hero has a stronger shade and text shadow behind its text;
+  - the "+ Sample" button is solid with a shadow;
+  - secondary text on dark sections is brighter;
+  - the nav has a soft shadow over photos.
+- **Hero:** removed the small text above the title.
+- **Layer section rebuilt:**
+  - title on top, one row per layer (a 3D plate with its number, plus the name and description beside it);
+  - the stats moved up beside the title;
+  - desktop: the section pins and the stack opens as you scroll;
+  - phones: the whole section fits one screen;
+  - edges hang below each plate like real thickness;
+  - per-layer animations: UV light glint, wear-layer shield ripple, decor texture contrast, core water beading off, underlay squish. They run only while the stack is open and on screen, and are off with reduced motion.
+- **Latvian:** "yr" → "gadi" (`ana.u3`).
+- **Back button:** Android back, iOS swipe-back and browser back close the quick view, sample list and menu instead of leaving the page. Menu links close the menu, then scroll, with no extra history entry.
+- **Phones:**
+  - the quick view is a bottom sheet with a grabber; pull down to close;
+  - swipe the sample list right to close;
+  - the close button stays visible while scrolling;
+  - no sticky hover effects on touch;
+  - safe-area padding; the page behind overlays is locked on iOS.
+- **Filters:** they wrap instead of scrolling sideways. Phones get a 2×2 category grid. Long style lists show the top 5 plus "+N more".
+- **Tested:**
+  - in Claude's browser pane at 1280×800 and 375×812, in LV;
+  - back/close flows checked through the history API (quick view, menu, menu link, drawer, menu → drawer).
+- **NOT tested:** a real iPhone or Android phone (touch swipe gestures were not exercised, only their code paths), Safari.
+
 ### v0.1.9 — 2026-12-07
 - Published to GitHub as a public repo and hosted on GitHub Pages. Live site checked: all 290 background pictures loaded with 0 errors, and the counter hid itself. The e-mail and phone are still placeholders on the live site.
 
