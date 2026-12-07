@@ -23,6 +23,12 @@ em{font-style:italic}
 .rt-lang{margin-left:auto;display:flex;gap:2px}
 .rt-lang button{font:600 11px/1 var(--sans);letter-spacing:.12em;padding:8px 9px;border-radius:999px;color:var(--muted)}
 .rt-lang button.is-on{background:var(--ink);color:var(--paper)}
+.rt-close{display:none;width:38px;height:38px;border-radius:50%;background:var(--ink);color:var(--paper);font-size:22px;line-height:1}
+/* inside the showroom: its own language switch stays in charge, a close button takes the brand's place */
+.rt-embed .rt-close{display:block}
+.rt-embed .rt-lang{display:none}
+.rt-embed .rt-close{margin-left:auto}
+.rt-embed .rt-brand{pointer-events:none}
 
 /* start */
 .rt-start{max-width:980px;margin:0 auto;padding:clamp(28px,6vh,70px) clamp(18px,4vw,40px) 60px;text-align:center}

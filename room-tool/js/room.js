@@ -60,7 +60,9 @@ const T = {
     "err.load": "Neizdevās atvērt attēlu.", "err.model": "Neizdevās ielādēt telpas skeneri: ",
   },
 };
-let lang = (localStorage.getItem("modu-lang") || navigator.language || "en").slice(0, 2) === "lv" ? "lv" : "en";
+const EMBED = /[?&]embed\b/.test(location.search);   // opened inside the showroom page (index.html#visualiser)
+let lang = (new URLSearchParams(location.search).get("lang") || localStorage.getItem("modu.lang") || navigator.language || "en")
+  .slice(0, 2) === "lv" ? "lv" : "en";
 const t = (k, v) => (T[lang][k] || T.en[k] || k).replace(/\{(\w+)\}/g, (_, n) => v && v[n] != null ? v[n] : "");
 function applyLang() {
   document.documentElement.lang = lang;
@@ -637,8 +639,12 @@ async function openPhoto(blobOrUrl) {
     fitCanvas();
     setSurface("floor");
     updateSurfaces();
-    if (!S.mat.floor) await setMaterial("floor", (MATS.find(x => x.id === "dn5881-32-1") || MATS[0]).id);
-    if (!S.mat.wall) setMaterial("wall", (MATS.find(x => x.cat === "wall") || {}).id);
+    const pre = MATS.find(x => x.id === S.preset); S.preset = null;
+    if (pre && pre.cat === "floor") await setMaterial("floor", pre.id);
+    else if (!S.mat.floor) await setMaterial("floor", (MATS.find(x => x.id === "dn5881-32-1") || MATS[0]).id);
+    if (pre && pre.cat === "wall") setMaterial("wall", pre.id);
+    else if (!S.mat.wall) setMaterial("wall", (MATS.find(x => x.cat === "wall") || {}).id);
+    S.preWall = !!(pre && pre.cat === "wall");
     // scan
     busy(true, "busy.model");
     try { await startWorker(); } catch (e) { busy(false); showErr(t("err.model") + e.message); return; }
@@ -653,6 +659,7 @@ async function openPhoto(blobOrUrl) {
     if (cover > .04 && cover < .8) { S.tintUntil = performance.now() + 1400; autoPerspective(); }
     else { S.floor = newSurface(); hint("hint.nofloor"); }
     updateSurfaces(); updateHint();
+    if (S.preWall) setSurface("wall");   // came from a wall panel: next tap picks a wall
   } catch (e) {
     console.error(e); showErr(t("err.load") + " " + (e.message || ""));
   }
@@ -712,8 +719,23 @@ function syncSliders() { ["horizon", "fov", "roll", "size", "light"].forEach(k =
 
 function bind() {
   applyLang();
+  if (EMBED) {
+    document.body.classList.add("rt-embed");
+    // the showroom hands over the visitor's photo (or a demo room) and the product they came from
+    addEventListener("message", (e) => {
+      if (e.origin !== location.origin || !e.data || e.data.type !== "modu-room") return;
+      const d = e.data;
+      if (d.lang && d.lang !== lang) { lang = d.lang === "lv" ? "lv" : "en"; applyLang(); }
+      if (d.preset) S.preset = d.preset;
+      if (d.file) openPhoto(d.file);
+      else if (d.url) openPhoto(d.url);
+      else if (!d.keep) { $("#edit").hidden = true; $("#start").hidden = false; S.img = null; }
+    });
+    $("#close").onclick = () => parent.postMessage({ type: "modu-room-close" }, location.origin);
+    parent.postMessage({ type: "modu-room-ready" }, location.origin);
+  }
   document.querySelectorAll(".rt-lang button").forEach(b => b.onclick = () => {
-    lang = b.dataset.lang; localStorage.setItem("modu-lang", lang); applyLang();
+    lang = b.dataset.lang; localStorage.setItem("modu.lang", lang); applyLang();
   });
   $("#demos").innerHTML = DEMOS.map((d, i) => `<button data-demo="${i}" aria-label="Demo room ${i + 1}">
     <img src="${d.replace("/clean/", "/thumbs/")}" alt="" loading="lazy"></button>`).join("");

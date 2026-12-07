@@ -29,7 +29,8 @@
     });
     $$("[data-i18n-ph]").forEach(el => (el.placeholder = t(el.dataset.i18nPh)));
     $$(".lang button").forEach(b => b.classList.toggle("is-on", b.dataset.lang === lang));
-    buildMarquee(); buildLayers(); buildCollections(); buildFilters(); renderGrid(true); renderVzPanel(); renderSamples();
+    buildMarquee(); buildLayers(); buildCollections(); buildFilters(); renderGrid(true); renderSamples();
+    if (roomFrame) { roomFrame.title = t("vz.title2"); if (roomReady) roomFrame.contentWindow.postMessage({ type: "modu-room", lang, keep: true }, location.origin); }
     $$(".reveal-words, .hero__title").forEach(el => io.observe(el));
   }
   $$(".lang button").forEach(b => b.addEventListener("click", () => {
@@ -201,10 +202,9 @@
   }
   function startBackground() {
     const first = P.filter(p => p.cat === "floor" && p.tex).map(p => p.tex.thumb || p.imgs[0].t);
-    const vzTex = [vz.floor, vz.wall, vz.acoustic].map(id => byId[id] && texOf(byId[id]).img);
-    // must-have, in page order: rest of the hero, first page of the showroom, the visualiser room
+    // must-have, in page order: rest of the hero, first page of the showroom
     preload([...DATA.hero.slice(1).map(h => h.img), ...$$("#grid .card__media img:not(.alt)").map(i => i.getAttribute("src")),
-      ...vzTex, ...first, contactSrc], true);
+      ...first, contactSrc], true);
     want(contactSrc).then(ok => ok && ($("#contactBg").style.backgroundImage = `url('${contactSrc}')`));
     const decor = decorList[0]; if (decor) { decorSrc = texOf(decor).img; want(decorSrc).then(ok => ok && setDecor()); }
     preload(decorList.map(p => texOf(p).img));
@@ -488,7 +488,7 @@
     $("#qvThumbs").innerHTML = qvP.imgs.map((im, i) => `<button data-i="${i}" aria-label="Image ${i + 1}"><img class="ph-img" src="${im.t}" alt="" loading="lazy"></button>`).join("");
     settleImgs($("#qv"));
     preload(qvP.imgs.map(im => im.f), true); // the other large photos of this design, next in line
-    showQVImg(0); syncQVAdd(); $("#qvTry").hidden = !qvP.tex;
+    showQVImg(0); syncQVAdd(); $("#qvTry").hidden = !ROOM_IDS.has(qvP.id);
     clearTimeout(qvHideT); $(".qv__panel").scrollTop = 0;
     qv.hidden = false; document.body.classList.add("no-scroll");
     requestAnimationFrame(() => qv.classList.add("is-open"));
@@ -543,10 +543,8 @@
   $("#qvAdd").addEventListener("click", () => toggleSample(qvP.id));
   $("#qvTry").addEventListener("click", () => {
     const p = qvP; closeQV();
-    if (!p.tex) { toast(t("vz.notex")); return; }
-    if (p.cat === "floor") vz.floor = p.id; else if (p.cat === "wall") vz.wall = p.id; else vz.acoustic = p.id;
-    vzSlot = p.cat === "floor" ? "floor" : p.cat; renderVzPanel(); applyRoom();
-    setTimeout(() => $("#visualiser").scrollIntoView({ behavior: reduce ? "auto" : "smooth" }), 300);
+    if (!ROOM_IDS.has(p.id)) { toast(t("vz.notex")); return; }
+    setTimeout(() => openRoom({ preset: p.id }), 320); // after the quick view's history entry is gone
   });
   // zoom: mouse follows; touch tap toggles + drag pans
   const zoom = $("#qvZoom");
@@ -645,81 +643,47 @@
     location.href = `mailto:${CFG.email}?subject=${encodeURIComponent(t("sm.subject") + " — ModuHome")}&body=${encodeURIComponent(body)}`;
   });
 
-  /* ---------------- visualiser ---------------- */
-  const pick = (c, pref) => ((pref && P.find(p => p.id === pref && p.tex)) || P.find(p => p.cat === c && p.tex) || {}).id;
-  const vz = { floor: pick("floor", "dn2066-29b"), wall: pick("wall", "dn86240-004"), acoustic: pick("acoustic", "da7013") };
-  let vzSlot = "floor";
-  const slotCat = { floor: "floor", wall: "wall", acoustic: "acoustic" };
+  /* ---------------- room tool (photo visualiser, room-tool/) ----------------
+     The tool runs in a full-screen iframe that is created only when first used, so its ~29 MB model
+     never loads for visitors who don't try it. The visitor's photo goes to it with postMessage: it never leaves the browser. */
   function texOf(p) { const x = p.tex || {}; return { img: x.img || p.imgs[0].f, pos: x.pos || "50% 50%", size: x.size || null }; }
-  let vzBusy = 0;
-  function setTex(el, p, tile) {
-    if (!p) return;
-    const x = texOf(p), stage = $("#vzStage");
-    el.dataset.want = x.img;
-    if (!READY.has(x.img)) { el.classList.add("is-fade"); vzBusy++; stage.classList.add("is-busy"); } // spinner on the room
-    const waited = !READY.has(x.img);
-    (qOpen ? loadImg(x.img, true) : want(x.img)).then(ok => {
-      if (waited && --vzBusy <= 0) { vzBusy = 0; stage.classList.remove("is-busy"); }
-      if (el.dataset.want !== x.img) return;
-      if (!ok) { toast(t("load.err")); el.classList.remove("is-fade"); return; }
-      el.classList.add("is-fade");
-      el.style.backgroundImage = `url('${x.img}')`;
-      el.style.backgroundSize = tile ? "340px 340px" : "cover";
-      requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove("is-fade")));
-    });
+  const ROOM_IDS = new Set(((window.ROOM_MATERIALS || {}).items || []).map(m => m.id));
+  const DEMO_ROOMS = ["spc-deco-floor", "spc-eir-flooring", "spc-vinyl-plank", "spc-floors"];
+  let roomFrame = null, roomReady = false, roomPending = null;
+  function sendRoom() {
+    if (!roomReady || !roomPending) return;
+    roomFrame.contentWindow.postMessage({ type: "modu-room", lang, ...roomPending }, location.origin); roomPending = null;
   }
-  function applyRoom() {
-    setTex($("#texFloor"), byId[vz.floor], true);
-    setTex($("#texFeature"), byId[vz.wall]);
-    setTex($("#texRight"), byId[vz.acoustic]);
-    renderVzCurrent();
+  function openRoom(msg) {
+    const ov = $("#roomOv");
+    if (!roomFrame) {
+      roomFrame = document.createElement("iframe");
+      roomFrame.title = t("vz.title2"); roomFrame.allow = "fullscreen";
+      roomFrame.src = `room-tool/index.html?embed=1&lang=${lang}`;
+      ov.appendChild(roomFrame);
+    }
+    roomPending = msg; sendRoom();
+    ov.hidden = false; document.body.classList.add("no-scroll");
+    requestAnimationFrame(() => ov.classList.add("is-open"));
+    if (!isOpen("room")) overlayOpened("room", closeRoomNow);
   }
-  function renderVzPanel() {
-    $$(".vz__tabs button").forEach(b => b.classList.toggle("is-on", b.dataset.slot === vzSlot));
-    const list = P.filter(p => p.cat === slotCat[vzSlot] && p.tex);
-    $("#vzSwatches").innerHTML = list.map(p => `<button class="sw ph ph--dark ${vz[vzSlot] === p.id ? "is-on" : ""}" data-id="${p.id}" title="${esc(nameOf(p) + " " + p.code)}" aria-label="${esc(nameOf(p) + " " + p.code)}"></button>`).join("");
-    $$("#vzSwatches .sw").forEach(b => { const p = byId[b.dataset.id]; bgImg(b, (p.tex && p.tex.thumb) || p.imgs[0].t); });
-    renderVzCurrent();
+  function closeRoomNow() {
+    const ov = $("#roomOv"); ov.classList.remove("is-open"); document.body.classList.remove("no-scroll");
+    setTimeout(() => { if (!ov.classList.contains("is-open")) ov.hidden = true; }, 350);
   }
-  function renderVzCurrent() {
-    const row = (k, id) => `<div><span>${t("vz." + k)}</span><b>${id ? esc(nameOf(byId[id]) + (byId[id].code ? " · " + byId[id].code : "")) : "—"}</b></div>`;
-    $("#vzCurrent").innerHTML = row("floor", vz.floor) + row("wall", vz.wall) + row("acoustic", vz.acoustic) +
-      `<button class="btn btn--light" id="vzAdd">${t("vz.addall")}</button><small style="opacity:.5">${t("vz.note")}</small>`;
-  }
-  $(".vz__tabs").addEventListener("click", e => { const b = e.target.closest("[data-slot]"); if (b) { vzSlot = b.dataset.slot; renderVzPanel(); } });
-  $("#vzSwatches").addEventListener("click", e => {
-    const b = e.target.closest("[data-id]"); if (!b) return;
-    vz[vzSlot] = b.dataset.id; $$(".sw").forEach(s => s.classList.toggle("is-on", s === b)); applyRoom();
+  const closeRoom = () => overlayClose("room") || closeRoomNow();
+  addEventListener("message", e => {
+    if (e.origin !== location.origin || !roomFrame || e.source !== roomFrame.contentWindow || !e.data) return;
+    if (e.data.type === "modu-room-ready") { roomReady = true; sendRoom(); }
+    if (e.data.type === "modu-room-close") closeRoom();
   });
-  $("#vzCurrent").addEventListener("click", e => {
-    if (!e.target.closest("#vzAdd")) return;
-    [vz.floor, vz.wall, vz.acoustic].filter(Boolean).forEach(id => { if (!samples.includes(id)) toggleSample(id); });
-  });
-  // drag to rotate
-  (() => {
-    const stage = $("#vzStage"), room = $("#room");
-    let ry = 0, rx = 0, sx = 0, sy = 0, dragging = false, b0 = [0, 0];
-    const set = () => { room.style.setProperty("--ry", ry + "deg"); room.style.setProperty("--rx", rx + "deg"); };
-    stage.addEventListener("pointerdown", e => { dragging = true; sx = e.clientX; sy = e.clientY; b0 = [ry, rx]; room.classList.add("is-drag"); stage.setPointerCapture(e.pointerId); });
-    stage.addEventListener("pointermove", e => {
-      if (!dragging) return;
-      ry = Math.max(-20, Math.min(20, b0[0] + (e.clientX - sx) * 0.1));
-      rx = Math.max(-8, Math.min(6, b0[1] - (e.clientY - sy) * 0.05)); set();
-    });
-    const end = () => { if (!dragging) return; dragging = false; room.classList.remove("is-drag"); ry *= 0.6; rx = 0; set(); };
-    stage.addEventListener("pointerup", end); stage.addEventListener("pointercancel", end);
-    // gentle idle sway until first interaction
-    let idle = true, t0 = performance.now();
-    stage.addEventListener("pointerdown", () => (idle = false), { once: true });
-    const sway = now => { if (!idle) return; if (!reduce && isVisible(stage)) { ry = Math.sin((now - t0) / 2600) * 7; set(); } requestAnimationFrame(sway); };
-    requestAnimationFrame(sway);
-  })();
-  function isVisible(el) { const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; }
-  function sizeRoom() {
-    const st = $("#vzStage"), s = st.clientWidth / 1000;
-    $("#room").style.setProperty("--s", s.toFixed(3));
-    st.style.perspective = (760 * s).toFixed(0) + "px";
-  }
+  $("#trFile").addEventListener("change", e => { const f = e.target.files[0]; if (f) openRoom({ file: f }); e.target.value = ""; });
+  const trDrop = $("#trDrop");
+  ["dragenter", "dragover"].forEach(ev => trDrop.addEventListener(ev, e => { e.preventDefault(); trDrop.classList.add("is-over"); }));
+  ["dragleave", "drop"].forEach(ev => trDrop.addEventListener(ev, () => trDrop.classList.remove("is-over")));
+  trDrop.addEventListener("drop", e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && f.type.startsWith("image/")) openRoom({ file: f }); });
+  $("#trDemos").innerHTML = DEMO_ROOMS.map((d, i) => `<button data-demo="${d}" aria-label="Demo room ${i + 1}"><img class="ph-img" src="assets/thumbs/floor/${d}/01.jpg" alt="" loading="lazy"></button>`).join("");
+  $("#trDemos").addEventListener("click", e => { const b = e.target.closest("[data-demo]"); if (b) openRoom({ url: `../assets/clean/floor/${b.dataset.demo}/01.jpg` }); });
 
   /* ---------------- nav, menu, cursor, parallax ---------------- */
   const nav = $("#nav"); let lastY = 0;
@@ -748,7 +712,7 @@
   }
   let ticking = false;
   addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(() => { onScroll(); ticking = false; }); } }, { passive: true });
-  addEventListener("resize", () => { sizeRoom(); onScroll(); });
+  addEventListener("resize", onScroll);
 
   const burger = $("#burger"), menu = $("#menu");
   const menuNow = open => {
@@ -791,6 +755,6 @@
   $("#year").textContent = new Date().getFullYear();
   $("#ftMail").textContent = CFG.email; $("#ftMail").href = "mailto:" + CFG.email; $("#ftPhone").textContent = CFG.phone;
   const contactSrc = DATA.contactBg || (DATA.hero[1] || DATA.hero[0] || {}).img || "";
-  applyLang(); applyRoom(); sizeRoom(); onScroll();
+  applyLang(); onScroll();
   runLoader(() => { buildHero(); startBackground(); setTimeout(() => $(".hero__title") && $(".hero__title").classList.add("is-shown"), 200); });
 })();
