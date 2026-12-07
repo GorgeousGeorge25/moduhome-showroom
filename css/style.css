@@ -681,3 +681,29 @@ html:has(body.no-scroll){overflow:hidden}
   .layer[data-k="2"] .layer__txt,.layer[data-k="4"] .layer__txt{text-shadow:0 1px 3px rgba(0,0,0,.35)}
 }
 @media (max-width:900px) and (prefers-reduced-motion:reduce),(max-height:620px) and (prefers-reduced-motion:reduce){.layer{transform:perspective(900px) rotateX(16deg)}}
+
+/* ---------- v0.2.5: 03 decor shows more texture; its name crossfades with it; 04 core flashes ---------- */
+.layer__now{transition:opacity .45s var(--ease),transform .45s var(--ease)}
+.layer__now.is-out{opacity:0;transform:translateY(3px)}
+@media (max-width:900px),(max-height:620px){
+  /* no dark wash over the texture any more: just a faint fade at the very left, and the text colour follows the texture */
+  .layer[data-k="2"] .layer__txt{background:linear-gradient(90deg,rgba(15,12,10,.32),rgba(15,12,10,0) 70%);transition:background .6s}
+  .layer[data-k="2"] .layer__txt b,.layer[data-k="2"] .layer__txt small,.layer[data-k="2"] .layer__n,.layer[data-k="2"] .layer__now{transition:color .6s,text-shadow .6s}
+  .layer[data-k="2"] .layer__txt{text-shadow:0 1px 2px rgba(0,0,0,.55),0 0 10px rgba(0,0,0,.35)}
+  .layer[data-k="2"].is-light .layer__txt{background:linear-gradient(90deg,rgba(255,250,242,.38),rgba(255,250,242,0) 70%);text-shadow:0 0 8px rgba(255,250,242,.7),0 1px 1px rgba(255,250,242,.6)}
+  .layer[data-k="2"].is-light .layer__txt b{color:var(--ink)}
+  .layer[data-k="2"].is-light .layer__txt small{color:#2b2925}
+  .layer[data-k="2"].is-light .layer__n,.layer[data-k="2"].is-light .layer__now{color:#4a2210;font-weight:600}
+}
+/* 04 core: short, near-simultaneous flash of the whole lattice (atoms and bonds), then it holds still */
+.layers.is-live .lat .at{animation:jit .45s ease-in-out infinite alternate,charge 2.6s ease-out infinite}
+.layers.is-live .lat .bond{animation:bondflash 2.6s ease-out infinite}
+@keyframes charge{0%{fill:rgba(52,52,48,.78);transform:scale(1)}1.5%{fill:#fff;transform:scale(1.45)}6%,100%{fill:rgba(52,52,48,.78);transform:scale(1)}}
+@keyframes bondflash{0%{stroke:rgba(45,45,42,.42)}1.5%{stroke:rgba(28,28,26,.9);stroke-width:2.2}6%,100%{stroke:rgba(45,45,42,.42)}}
+@keyframes stiff{0%,100%{transform:scale(1,1)}1.5%{transform:scale(1.004,.985)}5%{transform:scale(1,1)}}
+@keyframes impact{0%{transform:scale(.3);opacity:1}8%{transform:scale(1.8);opacity:0}100%{opacity:0}}
+/* a quick bright burst over the whole core, so the flash reads even on the light grey surface */
+.layers.is-live .layer[data-k="3"] .fx::after{background:radial-gradient(120% 140% at 66% 50%,rgba(255,255,255,.95),rgba(255,250,235,.35) 60%,rgba(255,255,255,0) 85%);animation:coreflash 2.6s ease-out infinite}
+@keyframes coreflash{0%{opacity:0}1%{opacity:1}7%,100%{opacity:0}}
+.layer[data-k="3"] .fx svg{z-index:1}
+@media (prefers-reduced-motion:reduce){.lat .bond{animation:none!important}}

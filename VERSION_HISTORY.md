@@ -27,6 +27,17 @@
 
 ## Versions (newest first)
 
+### v0.2.5 — 2026-12-07
+- **03 decor film:**
+  - cycles only through close-ups with the most visible grain or veining, light and dark alternating, in the order set in `CFG.decorPicks` (`js/config.js`): Sand oak, black marble, honey oak, grey marble, light oak, graphite oak, amber oak, concrete, grey oak, knotty oak;
+  - to choose them, the new `tools/measure_grain.py` scores every texture image (mean brightness change between neighbouring pixels on a 128×128 greyscale copy, via ffmpeg) into `data/grain.js` (`window.MODU_GRAIN`); then the top ones were checked by eye. Room scenes and photos with props scored high but were left out, and so were the acoustic slats, which aren't decor films. If `decorPicks` is emptied, the site picks the 10 most textured floor/wall designs from `grain.js` itself and interleaves light and dark;
+  - phones: the dark wash over the texture is gone; there's only a faint fade at the left edge. The text colour follows the texture: `.is-light` on the layer (brightness > 130) gives dark text with a light halo, and dark textures get white text with a shadow;
+  - the "Shown: name · code" caption now fades out and back in with the texture crossfade (it swaps at the midpoint, 480 ms).
+- **04 core:** the lattice flashes. The wave reaches every atom within 0.08 s (it was 0.8 s); atoms and bonds peak at 1.5% of the 2.6 s cycle and are back by 6%; a bright burst fills the surface behind the honeycomb while the bonds snap dark.
+- **Tested** in the preview at 375×812: a light texture (amber oak, Sand oak) and a dark one (graphite oak); the caption fades; the flash frame at 42 ms shows a bright surface with a dark honeycomb; `MODU_GRAIN` loads with 83 entries. At 1280×720 the desktop layout is unchanged.
+- **Not tested:** a real phone, Safari; every one of the 10 textures under text (5 were seen).
+- **Housekeeping:** a test web server on 127.0.0.1:8765, started by the Claude app's preview but no longer tracked by it, was found still running and stopped. The patch script and contact sheets are in the Trash folder `ModuHome-loading-test-2026-12-07`.
+
 ### v0.2.4 — 2026-12-07
 - **Layer section on phones** (anything ≤900px wide or ≤620px tall):
   - each layer is now a full-width slab with its number, name and description printed on the slab itself (it was a small plate with the text beside it);

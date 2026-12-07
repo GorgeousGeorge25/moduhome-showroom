@@ -206,7 +206,7 @@
     preload([...DATA.hero.slice(1).map(h => h.img), ...$$("#grid .card__media img:not(.alt)").map(i => i.getAttribute("src")),
       ...vzTex, ...first, contactSrc], true);
     want(contactSrc).then(ok => ok && ($("#contactBg").style.backgroundImage = `url('${contactSrc}')`));
-    const decor = byId[vz.floor]; if (decor) { decorSrc = texOf(decor).img; want(decorSrc).then(ok => ok && setDecor()); }
+    const decor = decorList[0]; if (decor) { decorSrc = texOf(decor).img; want(decorSrc).then(ok => ok && setDecor()); }
     preload(decorList.map(p => texOf(p).img));
     if (slowNet) return; // data saver / 2G: everything else loads only when scrolled to
     preload(P.map(p => p.imgs[0].t)); // every card thumbnail, so filters and "Show more" are instant
@@ -277,15 +277,24 @@
      One row per layer, top (UV) to bottom (underlay): a 3D plate with its number printed on it,
      and the name + description right next to it. Scrolling explodes the stack apart. */
   let decorSrc = "";
-  const setDecor = () => { const d = $('.layer[data-k="2"] .plate'); if (d) d.style.backgroundImage = `url('${decorSrc}')`; };
+  const setDecor = () => { const d = $('.layer[data-k="2"] .plate'); if (d) d.style.backgroundImage = `url('${decorSrc}')`; decorTone(); };
   /* 03 decor film: cycles through real wood and stone textures from the product photos */
   let decorList = [], decorI = 0, decorT = null;
+  const lum = p => { const h = (p.rgb || "#888888").replace("#", ""); return parseInt(h.slice(0, 2), 16) * .3 + parseInt(h.slice(2, 4), 16) * .59 + parseInt(h.slice(4, 6), 16) * .11; };
+  // CFG.decorPicks (hand-picked, most grain, light/dark alternating); fallback: the 10 most textured floor/wall designs
+  // from data/grain.js, split into light and dark halves and interleaved so the colour changes every time
   function pickDecors() {
-    const lum = p => { const h = (p.rgb || "#888888").replace("#", ""); return parseInt(h.slice(0, 2), 16) * .3 + parseInt(h.slice(2, 4), 16) * .59 + parseInt(h.slice(4, 6), 16) * .11; };
-    const spread = (arr, n) => arr.length <= n ? arr : Array.from({ length: n }, (_, k) => arr[Math.round(k * (arr.length - 1) / (n - 1))]);
-    const floors = P.filter(p => p.cat === "floor" && p.tex).sort((x, y) => lum(y) - lum(x));
-    const walls = P.filter(p => p.cat === "wall" && p.tex).sort((x, y) => lum(y) - lum(x));
-    decorList = [...new Set([byId[vz.floor], ...spread(floors, 6), ...spread(walls, 3)].filter(Boolean))];
+    decorList = (CFG.decorPicks || []).map(id => byId[id]).filter(p => p && p.tex);
+    if (decorList.length >= 2) return;
+    const G = window.MODU_GRAIN || {};
+    const top = P.filter(p => p.cat !== "acoustic" && p.tex).sort((x, y) => (G[y.id] || 0) - (G[x.id] || 0)).slice(0, 10).sort((x, y) => lum(y) - lum(x));
+    const light = top.slice(0, 5), dark = top.slice(5);
+    decorList = light.flatMap((p, k) => [p, dark[k]]).filter(Boolean);
+  }
+  // light texture -> dark words on it, dark texture -> light words (phones print the text on the plate)
+  function decorTone(p) {
+    p = p || decorList[decorI]; const li = $('.layer[data-k="2"]');
+    if (li && p) li.classList.toggle("is-light", lum(p) > 130);
   }
   function decorName() {
     const el = $(".layer__now"), p = decorList[decorI];
@@ -296,8 +305,11 @@
     const n = (decorI + 1) % decorList.length, src = texOf(decorList[n]).img;
     want(src).then(ok => {
       if (!ok) { decorI = n; return; }
-      const fx = $(".fx", plate); fx.style.backgroundImage = `url('${src}')`; fx.classList.add("is-in");
-      setTimeout(() => { plate.style.backgroundImage = `url('${src}')`; fx.classList.remove("is-in"); decorI = n; decorName(); }, 950);
+      // texture and its name crossfade together: name fades out, swaps at the midpoint, fades back in
+      const fx = $(".fx", plate), now = $(".layer__now"); fx.style.backgroundImage = `url('${src}')`; fx.classList.add("is-in");
+      if (now) now.classList.add("is-out");
+      setTimeout(() => { decorI = n; decorName(); decorTone(); if (now) now.classList.remove("is-out"); }, 480);
+      setTimeout(() => { plate.style.backgroundImage = `url('${src}')`; fx.classList.remove("is-in"); }, 950);
     });
   }
   /* layer drawings (SVG in the plate's own plane) */
@@ -322,7 +334,7 @@
     bonds.forEach(bk => { const [k1, k2] = bk.split("|"), v1 = pts.get(k1), v2 = pts.get(k2); path += `M${v1[0].toFixed(1)} ${v1[1].toFixed(1)}L${v2[0].toFixed(1)} ${v2[1].toFixed(1)}`; });
     pts.forEach(([x, y]) => {
       if (x < -6 || x > W + 6 || y < -6 || y > H + 6) return;
-      const d = (Math.hypot(x - hit[0], y - hit[1]) / 300).toFixed(2), j = (-(i++ * 0.137) % 0.5).toFixed(2);
+      const d = (Math.hypot(x - hit[0], y - hit[1]) / 2500).toFixed(3), j = (-(i++ * 0.137) % 0.5).toFixed(2);
       atoms += `<circle class="at" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${kind === "triangle" ? 3.4 : 2.8}" style="animation-delay:${j}s,${d}s"/>`;
     });
     return `<svg class="lat lat--${kind === "triangle" ? "tri" : "hex"}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g class="lat__g">` +
@@ -356,6 +368,7 @@
       <div class="layer__plate" aria-hidden="true"><div class="plate"><i class="fx">${i === 3 ? LATTICE : i === 4 ? FOOTSTEPS : ""}</i><span class="plate__n">0${i + 1}</span>${i === 4 ? SQUEEZE_EDGE : '<i class="edge"></i>'}<i class="edge edge--r"></i></div></div>
       <div class="layer__txt"><span class="layer__n">0${i + 1}</span><div><b>${b}</b><small>${s}</small>${i === 2 ? '<em class="layer__now"></em>' : ""}</div></div></li>`).join("");
     const cur = decorList[decorI]; if (cur && READY.has(texOf(cur).img)) { decorSrc = texOf(cur).img; setDecor(); } else if (decorSrc && READY.has(decorSrc)) setDecor();
+    decorTone();
     decorName();
   }
   function anatomyScroll() {

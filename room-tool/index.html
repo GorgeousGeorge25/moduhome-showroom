@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ModuHome — Try it in your room</title>
+<meta name="description" content="Upload a photo of your room and see ModuHome SPC floors and wall panels in it. The photo stays on your device.">
+<link rel="icon" href="../assets/brand/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/room.css?v=0.3.0">
+</head>
+<body>
+<header class="rt-top">
+  <a class="rt-brand" href="../index.html">Modu<em>Home</em></a>
+  <span class="rt-title" data-i18n="title">Try it in your room</span>
+  <div class="rt-lang"><button data-lang="en" class="is-on">EN</button><button data-lang="lv">LV</button></div>
+</header>
+
+<main class="rt">
+  <!-- 1. start screen -->
+  <section class="rt-start" id="start">
+    <p class="rt-eyebrow" data-i18n="start.eyebrow">Your room · our surfaces</p>
+    <h1 data-i18n-html="start.h">See the floor <em>before</em> you lay it.</h1>
+    <p class="rt-lead" data-i18n="start.lead">Take a photo of your room, tap the floor or a wall, and pick a surface. Your photo never leaves this device.</p>
+    <label class="rt-drop" id="drop">
+      <input type="file" id="file" accept="image/*">
+      <span class="rt-drop__icon" aria-hidden="true">＋</span>
+      <span class="rt-drop__t" data-i18n="start.upload">Upload or take a photo</span>
+      <span class="rt-drop__s" data-i18n="start.tip">Tip: stand in a corner, hold the phone level at chest height, show plenty of floor.</span>
+    </label>
+    <p class="rt-or" data-i18n="start.demo">…or try one of our rooms</p>
+    <div class="rt-demos" id="demos"></div>
+  </section>
+
+  <!-- 2. editor -->
+  <section class="rt-edit" id="edit" hidden>
+    <div class="rt-stage" id="stage">
+      <div class="rt-canvas-wrap" id="wrap">
+        <canvas id="gl"></canvas>
+        <canvas id="ov"></canvas>
+        <div class="rt-split" id="split" hidden><span></span></div>
+      </div>
+      <div class="rt-busy" id="busy" hidden><i></i><span id="busyText"></span></div>
+      <div class="rt-hint" id="hint"></div>
+    </div>
+
+    <aside class="rt-panel" id="panel">
+      <div class="rt-steps" role="tablist">
+        <button class="is-on" data-surface="floor" data-i18n="s.floor">Floor</button>
+        <button data-surface="wall" data-i18n="s.wall">Walls</button>
+      </div>
+
+      <div class="rt-block">
+        <div class="rt-row">
+          <span class="rt-label" data-i18n="area.label">Area</span>
+          <div class="rt-seg" id="tool">
+            <button class="is-on" data-tool="add" data-i18n="area.add">＋ Add</button>
+            <button data-tool="remove" data-i18n="area.remove">− Remove</button>
+          </div>
+        </div>
+        <div class="rt-row rt-row--btns">
+          <button class="rt-mini" id="undo" data-i18n="area.undo">Undo</button>
+          <button class="rt-mini" id="clear" data-i18n="area.clear">Clear</button>
+          <button class="rt-mini" id="newWall" data-i18n="area.newwall" hidden>New wall</button>
+        </div>
+        <p class="rt-note" id="areaNote"></p>
+      </div>
+
+      <div class="rt-block">
+        <span class="rt-label" data-i18n="mat.label">Surface</span>
+        <div class="rt-filter" id="filter"></div>
+        <div class="rt-mats" id="mats"></div>
+        <p class="rt-current" id="current"></p>
+        <div class="rt-row" id="dirRow">
+          <span class="rt-label" data-i18n="dir.label">Pattern direction</span>
+          <div class="rt-seg" id="dir">
+            <button data-dir="along" data-i18n="dir.along">Along the wall</button>
+            <button class="is-on" data-dir="across" data-i18n="dir.across">Toward the wall</button>
+          </div>
+        </div>
+      </div>
+
+      <details class="rt-block rt-adjust" id="adjust">
+        <summary data-i18n="adj.title">Fine-tune perspective</summary>
+        <p class="rt-note" data-i18n="adj.note">Move the sliders until the grid lines run along the lines of your room.</p>
+        <label class="rt-slider"><span data-i18n="adj.horizon">Eye level</span><input type="range" id="horizon" min="-1" max="1" step="0.002" value="0"></label>
+        <label class="rt-slider"><span data-i18n="adj.fov">Lens (wide ↔ normal)</span><input type="range" id="fov" min="14" max="50" step="0.5" value="26"></label>
+        <label class="rt-slider"><span data-i18n="adj.roll">Tilt</span><input type="range" id="roll" min="-8" max="8" step="0.1" value="0"></label>
+        <label class="rt-slider"><span data-i18n="adj.size">Pattern size</span><input type="range" id="size" min="0.6" max="1.6" step="0.01" value="1"></label>
+        <label class="rt-slider"><span data-i18n="adj.light">Brightness</span><input type="range" id="light" min="0.6" max="1.4" step="0.01" value="1"></label>
+        <button class="rt-mini" id="resetAdj" data-i18n="adj.reset">Reset</button>
+      </details>
+
+      <div class="rt-actions">
+        <button class="rt-btn rt-btn--ghost" id="compare" data-i18n="act.compare">Compare</button>
+        <button class="rt-btn" id="save" data-i18n="act.save">Save image</button>
+        <button class="rt-btn rt-btn--ghost" id="restart" data-i18n="act.new">New photo</button>
+      </div>
+      <p class="rt-privacy" data-i18n="privacy">Runs entirely in your browser. Photos are not uploaded or stored.</p>
+    </aside>
+  </section>
+
+  <div class="rt-err" id="err" hidden></div>
+</main>
+
+<script src="js/materials.js?v=0.3.0"></script>
+<script src="js/render.js?v=0.3.0"></script>
+<script src="js/room.js?v=0.3.0"></script>
+</body>
+</html>
