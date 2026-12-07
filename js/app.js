@@ -609,8 +609,7 @@
   (() => {
     const stage = $("#vzStage"), room = $("#room");
     let ry = 0, rx = 0, sx = 0, sy = 0, dragging = false, b0 = [0, 0];
-    const set = () => { room.style.setProperty("--ry", ry + "deg"); room.style.setProperty("--rx", rx + "deg");
-      $(".sofa").style.transform = `translateX(calc(-50% + ${ry * 6}px))`; $(".plant").style.transform = `translateX(${ry * 9}px)`; };
+    const set = () => { room.style.setProperty("--ry", ry + "deg"); room.style.setProperty("--rx", rx + "deg"); };
     stage.addEventListener("pointerdown", e => { dragging = true; sx = e.clientX; sy = e.clientY; b0 = [ry, rx]; room.classList.add("is-drag"); stage.setPointerCapture(e.pointerId); });
     stage.addEventListener("pointermove", e => {
       if (!dragging) return;

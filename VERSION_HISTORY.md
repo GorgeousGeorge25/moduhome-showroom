@@ -27,6 +27,9 @@
 
 ## Versions (newest first)
 
+### v0.2.1 — 2026-12-07
+- Removed the flat sofa and plant drawings from the room visualiser (they slid around unrealistically when the room rotated).
+
 ### v0.2.0 — 2026-12-07
 - **Readability:**
   - small accent text uses a darker shade (`--accent-ink`) on light backgrounds;
