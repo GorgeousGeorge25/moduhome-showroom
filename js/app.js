@@ -277,10 +277,37 @@
      and the name + description right next to it. Scrolling explodes the stack apart. */
   let decorSrc = "";
   const setDecor = () => { const d = $('.layer[data-k="2"] .plate'); if (d) d.style.backgroundImage = `url('${decorSrc}')`; };
+  /* layer drawings (SVG in the plate's own plane): 04 core = atom lattice that a pressure wave cannot dent,
+     05 underlay = footsteps whose sound rings die out fast (absorbed) */
+  const LATTICE = (() => {
+    const W = 310, H = 100, sp = 22, pts = [], hit = [205, 50];
+    for (let r = 0; r * sp * 0.866 <= H + sp; r++)
+      for (let c = -1; c * sp <= W + sp; c++) pts.push([c * sp + (r % 2 ? sp / 2 : 0), r * sp * 0.866]);
+    let bonds = "", atoms = "";
+    pts.forEach(([x, y], i) => {
+      for (let j = i + 1; j < pts.length; j++) {
+        const [x2, y2] = pts[j];
+        if (Math.hypot(x2 - x, y2 - y) < sp * 1.05) bonds += `M${x.toFixed(1)} ${y.toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}`;
+      }
+      const d = (Math.hypot(x - hit[0], y - hit[1]) / 300).toFixed(2), j = (-(i * 0.137) % 0.5).toFixed(2);
+      atoms += `<circle class="at" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.4" style="animation-delay:${j}s,${d}s"/>`;
+    });
+    return `<svg class="lat" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g class="lat__g">` +
+      `<path class="bond" d="${bonds}"/>${atoms}</g><circle class="imp" cx="${hit[0]}" cy="${hit[1]}" r="12"/></svg>`;
+  })();
+  const FOOTSTEPS = (() => {
+    // bare footprint, toes pointing +x: ball, outer edge, heel and five toes; m = -1 mirrors it into a left foot
+    const foot = m => `<g transform="scale(1 ${m})"><ellipse cx="7" cy="-1" rx="11" ry="8.5"/><path d="M-4 3.5Q-12 7-20 5.5L-19 -1Q-11 1-4 -2Z"/>` +
+      `<ellipse cx="-20" cy="1.5" rx="7" ry="6.2"/><circle cx="21" cy="-6.5" r="3.4"/><circle cx="22.5" cy="-0.8" r="2.6"/>` +
+      `<circle cx="21.8" cy="4" r="2.3"/><circle cx="20" cy="8" r="2"/><circle cx="17" cy="11" r="1.8"/></g>`;
+    const step = (n, x, y, m) => `<g class="ring r${n}" transform="translate(${x} ${y})"><circle r="38"/><circle r="38"/><circle r="38"/></g>` +
+      `<g class="foot f${n}" transform="translate(${x} ${y}) rotate(-6) scale(1.6)">${foot(m)}</g>`;
+    return `<svg class="steps" viewBox="0 0 310 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${step(1, 100, 64, 1)}${step(2, 205, 36, -1)}</svg>`;
+  })();
   function buildLayers() {
     const L = t("layers");
     $("#layers").innerHTML = L.map(([b, s], i) => `<li class="layer" data-k="${i}" style="--i:${i}">
-      <div class="layer__plate" aria-hidden="true"><div class="plate"><i class="fx"></i><span class="plate__n">0${i + 1}</span><i class="edge"></i><i class="edge edge--r"></i></div></div>
+      <div class="layer__plate" aria-hidden="true"><div class="plate"><i class="fx">${i === 3 ? LATTICE : i === 4 ? FOOTSTEPS : ""}</i><span class="plate__n">0${i + 1}</span><i class="edge"></i><i class="edge edge--r"></i></div></div>
       <div class="layer__txt"><span class="layer__n">0${i + 1}</span><div><b>${b}</b><small>${s}</small></div></div></li>`).join("");
     if (decorSrc && READY.has(decorSrc)) setDecor();
   }

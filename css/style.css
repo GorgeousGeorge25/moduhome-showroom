@@ -575,7 +575,7 @@ html:has(body.no-scroll){overflow:hidden}
 .card__add.is-added{background:var(--accent);color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.18)}
 
 /* ---------- anatomy: one animation per layer, running only while the stack is open (v0.2.0) ----------
-   01 UV = light glint · 02 wear = shield ripple · 03 decor = texture contrast · 04 core = water beads off · 05 underlay = squish */
+   01 UV = light glint · 02 wear = shield ripple · 03 decor = texture contrast · 04 core = atom lattice holds under impact · 05 underlay = footsteps, sound absorbed */
 @property --th{syntax:"<length>";inherits:true;initial-value:4px}
 .fx{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none}
 .fx::before,.fx::after{content:"";position:absolute;inset:0;opacity:0}
@@ -594,22 +594,32 @@ html:has(body.no-scroll){overflow:hidden}
 /* 03 decor film: the print drifts and its contrast / colour deepens, like light raking across real grain */
 .layers.is-live .layer[data-k="2"] .fx{background:inherit;background-size:140% auto;animation:grain 6s ease-in-out infinite}
 @keyframes grain{0%,100%{background-position:0% 50%;filter:contrast(1) saturate(1)}50%{background-position:100% 50%;filter:contrast(1.45) saturate(1.3) brightness(1.05)}}
-/* 04 SPC core: water drops land, bead up and roll off (waterproof) */
-.layers.is-live .layer[data-k="3"] .fx::before{opacity:1;background:
-  radial-gradient(circle at 38% 34%,#fff 0 3px,rgba(90,140,180,.85) 5px 13px,rgba(40,70,95,.35) 15px,transparent 17px) 18% 38%/44px 44px no-repeat,
-  radial-gradient(circle at 38% 34%,#fff 0 4px,rgba(90,140,180,.85) 6px 16px,rgba(40,70,95,.35) 18px,transparent 20px) 42% 64%/52px 52px no-repeat,
-  radial-gradient(circle at 38% 34%,#fff 0 3px,rgba(90,140,180,.85) 4px 10px,rgba(40,70,95,.35) 12px,transparent 14px) 63% 30%/36px 36px no-repeat,
-  radial-gradient(circle at 38% 34%,#fff 0 2px,rgba(90,140,180,.85) 3px 8px,rgba(40,70,95,.35) 9px,transparent 11px) 78% 60%/30px 30px no-repeat;
-  animation:beads 3.4s ease-in infinite}
-.layers.is-live .layer[data-k="3"] .fx::after{background:linear-gradient(100deg,transparent 40%,rgba(170,205,230,.45) 50%,transparent 60%);animation:wet 3.4s ease-in-out infinite}
-@keyframes beads{0%{transform:translate(0,-30%) scale(.4);opacity:0}15%{transform:translate(0,0) scale(1);opacity:1}55%{transform:translate(0,0) scale(1);opacity:1}100%{transform:translate(45%,0) scale(.9);opacity:0}}
-@keyframes wet{0%,50%{opacity:0;transform:translateX(-40%)}75%{opacity:1}100%{opacity:0;transform:translateX(40%)}}
-/* 05 IXPE underlay: squishes under a footstep and springs back */
-.layers.is-live .layer[data-k="4"] .plate{animation:squish 2.2s var(--ease) infinite}
-.layers.is-live .layer[data-k="4"] .fx::before{background:radial-gradient(26% 60% at 45% 50%,rgba(0,0,0,.65) 0 35%,rgba(255,255,255,.22) 55%,transparent 75%);animation:press 2.2s var(--ease) infinite}
-@keyframes squish{0%,100%{--th:12px}30%{--th:2px}55%{--th:15px}75%{--th:11px}}
-@keyframes press{0%,100%{opacity:0;transform:scale(.7)}30%{opacity:1;transform:scale(1.05)}60%{opacity:0;transform:scale(1.2)}}
-@media (prefers-reduced-motion:reduce){.fx,.fx::before,.fx::after,.layer .plate{animation:none!important}}
+/* 04 SPC core: atom lattice; a pressure wave lights the atoms up but the lattice barely gives (hardness) */
+.fx svg{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .6s}
+.layers.is-live .fx svg{opacity:1}
+.lat .bond{fill:none;stroke:rgba(45,45,42,.42);stroke-width:1.5;stroke-linecap:round}
+.lat .at{fill:rgba(52,52,48,.78);stroke:rgba(255,255,255,.55);stroke-width:1;transform-box:fill-box;transform-origin:center}
+.layers.is-live .lat .at{animation:jit .45s ease-in-out infinite alternate,charge 2.6s ease-out infinite}
+.layers.is-live .lat__g{transform-box:view-box;transform-origin:50% 50%;animation:stiff 2.6s ease-out infinite}
+.lat .imp{fill:none;stroke:rgba(255,255,255,.95);stroke-width:2.5;transform-box:fill-box;transform-origin:center;opacity:0}
+.layers.is-live .lat .imp{animation:impact 2.6s ease-out infinite}
+@keyframes jit{from{transform:translate(-.25px,.2px)}to{transform:translate(.25px,-.2px)}}
+@keyframes charge{0%{fill:rgba(52,52,48,.78);transform:scale(1)}5%{fill:#fff;transform:scale(1.4)}16%,100%{fill:rgba(52,52,48,.78);transform:scale(1)}}
+@keyframes stiff{0%,100%{transform:scale(1,1)}4%{transform:scale(1.004,.985)}10%{transform:scale(1,1)}}
+@keyframes impact{0%{transform:scale(.3);opacity:1}25%{transform:scale(1.6);opacity:0}100%{opacity:0}}
+/* 05 IXPE underlay: footsteps land, their sound rings fade out within a short distance (absorbed), the pad squishes */
+.steps .foot{fill:rgba(242,238,231,.42);opacity:0}
+.steps .ring circle{fill:none;stroke:rgba(242,238,231,.75);stroke-width:1.6;transform-box:fill-box;transform-origin:center;opacity:0}
+.layers.is-live .steps .foot{animation:footstep 3.2s var(--ease) infinite}
+.layers.is-live .steps .ring circle{animation:absorb 3.2s ease-out infinite}
+.layers.is-live .steps .f2,.layers.is-live .steps .r2 circle{animation-delay:1.6s}
+.layers.is-live .steps .ring circle:nth-child(2){animation-delay:.12s} .layers.is-live .steps .r2 circle:nth-child(2){animation-delay:1.72s}
+.layers.is-live .steps .ring circle:nth-child(3){animation-delay:.24s} .layers.is-live .steps .r2 circle:nth-child(3){animation-delay:1.84s}
+.layers.is-live .layer[data-k="4"] .plate{animation:squish 1.6s var(--ease) infinite}
+@keyframes footstep{0%{opacity:0}6%{opacity:1}38%{opacity:1}50%,100%{opacity:0}}
+@keyframes absorb{0%,4%{transform:scale(.75);opacity:0}8%{opacity:.9}20%{transform:scale(1.45);opacity:0}100%{opacity:0}}
+@keyframes squish{0%,100%{--th:12px}10%{--th:3px}30%{--th:14px}45%{--th:11px}}
+@media (prefers-reduced-motion:reduce){.fx,.fx::before,.fx::after,.fx *,.layer .plate{animation:none!important}}
 
 /* filters: wrap instead of scrolling sideways; phones get a 2x2 category grid */
 .filters{flex-wrap:wrap;overflow:visible}

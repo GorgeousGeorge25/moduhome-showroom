@@ -27,6 +27,12 @@
 
 ## Versions (newest first)
 
+### v0.2.2 — 2026-12-07
+- Layer animations, two replaced:
+  - **04 SPC core:** an atom lattice (`LATTICE` SVG in `js/app.js`). A pressure wave lights the atoms up but the lattice barely gives (hardness). This replaces the water drops.
+  - **05 IXPE underlay:** left and right bare footprints step across (`FOOTSTEPS` SVG). Their sound rings fade within a short distance (absorbed) and the pad squishes in time with each step.
+- Checked in Claude's browser pane at 1280×800 and 375×812 (animation frames frozen and inspected).
+
 ### v0.2.1 — 2026-12-07
 - Removed the flat sofa and plant drawings from the room visualiser (they slid around unrealistically when the room rotated).
 
