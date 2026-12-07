@@ -27,6 +27,18 @@
 
 ## Versions (newest first)
 
+### v0.2.3 — 2026-12-07
+- **Layer section:**
+  - plates are sized from the row height, so the bottom layer never leaves the screen (at 1280×720 the last plate ends at 687 of 720 px);
+  - shorter pin (200vh) and smaller gaps between sections;
+  - phone section is 772 px (fits 812).
+- **03 Decor:** cycles every 3.8 s through real textures from the product photos (6 floors spread from light to dark, plus 3 wall stones), crossfading, with a "Shown: name · code" line under the description (EN/LV `ana.showing`).
+- **04 Core:** half the thickness (8 px) and a honeycomb (hex) atom lattice. The earlier triangle lattice is kept: set `coreLattice: "triangle"` in `js/config.js` to switch back (the switch was not tested in a browser, only the default hex).
+- **05 Underlay:** shoe prints with tread walk left→right across the board (4 steps, 0.8 s apart); each fades as the next lands, with sound rings that die out fast. The front edge is built from 48 slices that dent only under the shoe that just landed (nearer steps dent deeper). The whole-plate squish was removed.
+- **Collection cards:** all the same height (the staggered offsets are gone). On desktop with a mouse, the card you point at widens and shows its description.
+- **Loader:** in-flight picture requests are now held in a Set so the browser can't drop them (a one-off 6 s loader stall was seen in testing and could not be reproduced afterwards; loads then finished in about 2.2 s).
+- Tested in Claude's browser pane at 1280×720 and 375×812.
+
 ### v0.2.2 — 2026-12-07
 - Layer animations, two replaced:
   - **04 SPC core:** an atom lattice (`LATTICE` SVG in `js/app.js`). A pressure wave lights the atoms up but the lattice barely gives (hardness). This replaces the water drops.

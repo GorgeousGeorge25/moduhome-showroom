@@ -147,11 +147,9 @@ body.menu-open .nav{color:var(--paper);background:transparent;box-shadow:none;-w
 @keyframes marq{to{transform:translateX(-50%)}}
 
 /* ---------- collections ---------- */
-.collections{padding:clamp(90px,14vw,180px) 0 clamp(60px,9vw,120px)}
+.collections{padding:clamp(70px,9vw,120px) 0 clamp(56px,7vw,96px)}
 .col-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(14px,1.6vw,24px);padding:0 var(--pad)}
 .col-card{position:relative;aspect-ratio:3/4.3;overflow:hidden;border-radius:var(--r);color:#fff;display:flex;flex-direction:column;justify-content:flex-end;padding:clamp(20px,2.4vw,34px);isolation:isolate;cursor:pointer}
-.col-card:nth-child(2){margin-top:clamp(0px,8vw,120px)}
-.col-card:nth-child(3){margin-top:clamp(0px,4vw,60px)}
 .col-card__img{position:absolute;inset:-8% 0;z-index:-2;background:center/cover;transition:transform 1.4s var(--ease);will-change:transform}
 .col-card::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,transparent 35%,rgba(12,11,10,.82));transition:opacity .6s}
 .col-card:hover .col-card__img{transform:scale(1.06)}
@@ -171,7 +169,7 @@ body.menu-open .nav{color:var(--paper);background:transparent;box-shadow:none;-w
 /* anatomy: see v0.2.0 block at the end */
 
 /* ---------- showroom ---------- */
-.showroom{padding:clamp(90px,12vw,160px) 0}
+.showroom{padding:clamp(64px,8vw,110px) 0}
 .search{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--ink);padding:10px 2px;min-width:min(360px,100%)}
 .search svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;flex:none}
 .search input{border:0;background:none;outline:0;font:400 16px var(--sans);width:100%;color:var(--ink)}
@@ -443,7 +441,7 @@ img.ph-img.is-error{background:var(--paper-3)}
 /* ---------- anatomy, redesigned (v0.2.0) ----------
    title on top, one row per layer: 3D plate (number printed on it) + name and description beside it.
    Desktop: the section pins for a while and the stack explodes as you scroll. Phones: fits one screen. */
-.anatomy{position:relative;height:240vh;background:var(--paper-2)}
+.anatomy{position:relative;height:200vh;background:var(--paper-2)}
 .anatomy__sticky{position:sticky;top:0;height:100svh;display:grid;grid-template-columns:1fr auto;grid-template-rows:auto minmax(0,1fr);
   grid-template-areas:"head stats" "layers layers";column-gap:40px;row-gap:clamp(8px,2vh,24px);padding:calc(var(--nav-h) + 8px) var(--pad) clamp(16px,3vh,36px);overflow:hidden}
 .anatomy__head{grid-area:head;align-self:end}
@@ -455,11 +453,11 @@ img.ph-img.is-error{background:var(--paper-3)}
 .stats b{font:400 clamp(34px,3.6vw,54px)/1 var(--serif);letter-spacing:-.02em}
 .stats span{font:400 18px var(--serif);color:var(--accent-ink);margin-left:3px}
 .stats p{margin:6px 0 0;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);max-width:14ch;line-height:1.35}
-.layers{grid-area:layers;list-style:none;margin:0;padding:0;display:grid;grid-template-rows:repeat(5,minmax(0,1fr));min-height:0;--e:0}
+.layers{grid-area:layers;list-style:none;margin:0;padding:0 0 calc(var(--rh,100px) * .3);display:grid;grid-template-rows:repeat(5,minmax(0,1fr));min-height:0;--e:0}
 .layer{position:relative;z-index:calc(10 - var(--i));display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:center;gap:clamp(16px,3vw,56px);min-height:0}
 .layer__plate{align-self:stretch;min-height:0;display:grid;place-items:center;perspective:1500px;
   transform:translateY(calc((2 - var(--i)) * var(--rh,100px) * (1 - var(--e)) * .86))}
-.plate{position:relative;width:min(100%,560px);aspect-ratio:3.1;border-radius:3px;transform-style:preserve-3d;transform:rotateX(64deg) rotateZ(-14deg);--th:4px}
+.plate{position:relative;width:min(100%,580px,calc(var(--rh,140px) * 4));aspect-ratio:3.1;border-radius:3px;transform-style:preserve-3d;transform:rotateX(64deg) rotateZ(-14deg);--th:4px}
 .plate__n{position:absolute;left:7%;top:50%;transform:translateY(-50%);font:400 clamp(30px,3.4vw,56px)/1 var(--serif);letter-spacing:-.02em;color:rgba(25,24,22,.55)}
 .edge{position:absolute;left:0;right:0;bottom:0;height:var(--th);transform-origin:bottom;transform:rotateX(90deg);background:inherit;filter:brightness(.72)}
 .edge--r{left:auto;top:0;bottom:0;right:0;width:var(--th);height:auto;transform-origin:right;transform:rotateY(-90deg);filter:brightness(.6)}
@@ -469,8 +467,8 @@ img.ph-img.is-error{background:var(--paper-3)}
 .layer__plate{filter:drop-shadow(0 14px 14px rgba(40,30,20,.16))}
 .layer[data-k="2"] .plate{background:#a77b55 center/cover;--th:3px}
 .layer[data-k="2"] .plate__n{color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.35)}
-.layer[data-k="3"] .plate{background:linear-gradient(135deg,#d9d5cc,#b3ada1);--th:16px}
-.layer[data-k="4"] .plate{background:linear-gradient(135deg,#55524c,#34322e);--th:9px}
+.layer[data-k="3"] .plate{background:linear-gradient(135deg,#d9d5cc,#b3ada1);--th:8px}
+.layer[data-k="4"] .plate{background:linear-gradient(135deg,#55524c,#34322e);--th:13px}
 .layer[data-k="4"] .plate__n{color:rgba(242,238,231,.75)}
 @keyframes sheen{0%,100%{background-position:100% 0}50%{background-position:0 0}}
 .layer__txt{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:baseline;
@@ -592,7 +590,8 @@ html:has(body.no-scroll){overflow:hidden}
 @keyframes ripple{0%{transform:scale(.15);opacity:1}70%{opacity:.6}100%{transform:scale(2.6);opacity:0}}
 @keyframes shieldflash{0%,8%{opacity:0}14%{opacity:.9}60%,100%{opacity:0}}
 /* 03 decor film: the print drifts and its contrast / colour deepens, like light raking across real grain */
-.layers.is-live .layer[data-k="2"] .fx{background:inherit;background-size:140% auto;animation:grain 6s ease-in-out infinite}
+.layer[data-k="2"] .fx{background:center/cover no-repeat;opacity:0;transition:opacity .9s var(--ease)}
+.layer[data-k="2"] .fx.is-in{opacity:1}
 @keyframes grain{0%,100%{background-position:0% 50%;filter:contrast(1) saturate(1)}50%{background-position:100% 50%;filter:contrast(1.45) saturate(1.3) brightness(1.05)}}
 /* 04 SPC core: atom lattice; a pressure wave lights the atoms up but the lattice barely gives (hardness) */
 .fx svg{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .6s}
@@ -607,19 +606,32 @@ html:has(body.no-scroll){overflow:hidden}
 @keyframes charge{0%{fill:rgba(52,52,48,.78);transform:scale(1)}5%{fill:#fff;transform:scale(1.4)}16%,100%{fill:rgba(52,52,48,.78);transform:scale(1)}}
 @keyframes stiff{0%,100%{transform:scale(1,1)}4%{transform:scale(1.004,.985)}10%{transform:scale(1,1)}}
 @keyframes impact{0%{transform:scale(.3);opacity:1}25%{transform:scale(1.6);opacity:0}100%{opacity:0}}
-/* 05 IXPE underlay: footsteps land, their sound rings fade out within a short distance (absorbed), the pad squishes */
-.steps .foot{fill:rgba(242,238,231,.42);opacity:0}
+/* 05 IXPE underlay: shoe prints walk across, each fades as the next lands; sound rings die out fast (absorbed);
+   the front edge is sliced so it dents only under the shoe */
+.steps .sole{fill:rgba(242,238,231,.4)}
+.steps .tread{fill:none;stroke:#3d3b37;stroke-width:1.7}
+.steps .foot{opacity:0}
 .steps .ring circle{fill:none;stroke:rgba(242,238,231,.75);stroke-width:1.6;transform-box:fill-box;transform-origin:center;opacity:0}
-.layers.is-live .steps .foot{animation:footstep 3.2s var(--ease) infinite}
-.layers.is-live .steps .ring circle{animation:absorb 3.2s ease-out infinite}
-.layers.is-live .steps .f2,.layers.is-live .steps .r2 circle{animation-delay:1.6s}
-.layers.is-live .steps .ring circle:nth-child(2){animation-delay:.12s} .layers.is-live .steps .r2 circle:nth-child(2){animation-delay:1.72s}
-.layers.is-live .steps .ring circle:nth-child(3){animation-delay:.24s} .layers.is-live .steps .r2 circle:nth-child(3){animation-delay:1.84s}
-.layers.is-live .layer[data-k="4"] .plate{animation:squish 1.6s var(--ease) infinite}
-@keyframes footstep{0%{opacity:0}6%{opacity:1}38%{opacity:1}50%,100%{opacity:0}}
-@keyframes absorb{0%,4%{transform:scale(.75);opacity:0}8%{opacity:.9}20%{transform:scale(1.45);opacity:0}100%{opacity:0}}
-@keyframes squish{0%,100%{--th:12px}10%{--th:3px}30%{--th:14px}45%{--th:11px}}
-@media (prefers-reduced-motion:reduce){.fx,.fx::before,.fx::after,.fx *,.layer .plate{animation:none!important}}
+.layers.is-live .steps .foot{animation:footstep 4s var(--ease) infinite;animation-delay:var(--dl)}
+.layers.is-live .steps .ring circle{animation:absorb 4s ease-out infinite;animation-delay:var(--dl)}
+.layers.is-live .steps .ring circle:nth-child(2){animation-delay:calc(var(--dl) + .1s)}
+.layers.is-live .steps .ring circle:nth-child(3){animation-delay:calc(var(--dl) + .2s)}
+@keyframes footstep{0%{opacity:0}3%{opacity:1}20%{opacity:1}30%,100%{opacity:0}}
+@keyframes absorb{0%,2%{transform:scale(.55);opacity:0}5%{opacity:.9}15%{transform:scale(1.35);opacity:0}100%{opacity:0}}
+.edge--seg{display:flex;align-items:flex-start;background:none!important;filter:none!important}
+.edge--seg b{flex:1 1 0;margin-right:-1px;height:100%;background:#2a2825;transform-origin:top}
+.layers.is-live .edge--seg b{animation:dent 4s var(--ease) infinite;animation-delay:var(--dl)}
+@keyframes dent{0%,100%{transform:scaleY(1)}3%{transform:scaleY(calc(1 - var(--a) * .75))}11%{transform:scaleY(calc(1 + var(--a) * .06))}18%{transform:scaleY(1)}}
+.layer__now{display:block;margin-top:6px;font:italic 400 13px/1.3 var(--serif);color:var(--accent-ink);min-height:1.3em}
+.lat--hex .bond{stroke-width:1.4}
+/* even collection cards; on desktop the card you point at widens and the others make room */
+@media (min-width:901px) and (hover:hover){
+  .col-grid{display:flex}
+  .col-card{flex:1 1 0;aspect-ratio:auto;height:clamp(440px,64vh,640px);transition:flex-grow .8s var(--ease),opacity 1.2s var(--ease),transform 1.2s var(--ease)}
+  .col-grid:hover .col-card{flex-grow:.8}
+  .col-grid .col-card:hover{flex-grow:1.5}
+}
+@media (prefers-reduced-motion:reduce){.fx,.fx::before,.fx::after,.fx *,.layer .plate,.edge--seg b{animation:none!important}}
 
 /* filters: wrap instead of scrolling sideways; phones get a 2x2 category grid */
 .filters{flex-wrap:wrap;overflow:visible}
@@ -630,4 +642,9 @@ html:has(body.no-scroll){overflow:hidden}
   #catFilters .chip sup{font-size:11px;opacity:.7}
   .filters--sub{gap:7px}
   .filters--sub .chip{height:34px;padding:0 13px}
+}
+@media (max-width:900px),(max-height:620px){
+  .anatomy__sticky{padding-bottom:26px}
+  .layers{padding-bottom:0}
+  .layer__now{font-size:12px;margin-top:3px}
 }

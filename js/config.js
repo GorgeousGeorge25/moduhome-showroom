@@ -6,5 +6,7 @@ window.MODU_CONFIG = {
   maxSamples: 8,
   // Show a link to the manufacturer's own product page in the quick view (sends visitors to decnofloorings.com)
   showManufacturerLink: false,
-  defaultLang: "en" // "en" or "lv"
+  defaultLang: "en", // "en" or "lv"
+  // Layer 04 (SPC core) drawing: "hex" = honeycomb lattice, "triangle" = the earlier triangle lattice
+  coreLattice: "hex"
 };

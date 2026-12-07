@@ -85,15 +85,15 @@
      2. everything else is preloaded in the background, 4 at a time, in priority order
      3. a thin top bar + "Loading images n / total" pill show while that runs
      4. every picture shows a shimmer placeholder until its own photo has arrived */
-  const IMG = new Map(), READY = new Set();
+  const IMG = new Map(), READY = new Set(), LOADING = new Set();
   let userBusy = 0; // loads the visitor is waiting on right now (quick view, visualiser)
   function loadImg(src, user) {
     if (!src) return Promise.resolve(false);
     if (IMG.has(src)) return IMG.get(src);
     if (user) userBusy++;
     const pr = new Promise(res => {
-      const i = new Image();
-      i.onload = () => res(true); i.onerror = () => res(false);
+      const i = new Image(); LOADING.add(i); // hold a reference so the browser cannot drop the request
+      i.onload = () => { LOADING.delete(i); res(true); }; i.onerror = () => { LOADING.delete(i); res(false); };
       i.src = src;
     }).then(ok => {
       if (user) { userBusy--; pump(); }
@@ -207,6 +207,7 @@
       ...vzTex, ...first, contactSrc], true);
     want(contactSrc).then(ok => ok && ($("#contactBg").style.backgroundImage = `url('${contactSrc}')`));
     const decor = byId[vz.floor]; if (decor) { decorSrc = texOf(decor).img; want(decorSrc).then(ok => ok && setDecor()); }
+    preload(decorList.map(p => texOf(p).img));
     if (slowNet) return; // data saver / 2G: everything else loads only when scrolled to
     preload(P.map(p => p.imgs[0].t)); // every card thumbnail, so filters and "Show more" are instant
     if (innerWidth < 640) return;     // phones stop here (~12 MB); desktops also warm hover photos and textures
@@ -277,50 +278,99 @@
      and the name + description right next to it. Scrolling explodes the stack apart. */
   let decorSrc = "";
   const setDecor = () => { const d = $('.layer[data-k="2"] .plate'); if (d) d.style.backgroundImage = `url('${decorSrc}')`; };
-  /* layer drawings (SVG in the plate's own plane): 04 core = atom lattice that a pressure wave cannot dent,
-     05 underlay = footsteps whose sound rings die out fast (absorbed) */
-  const LATTICE = (() => {
-    const W = 310, H = 100, sp = 22, pts = [], hit = [205, 50];
-    for (let r = 0; r * sp * 0.866 <= H + sp; r++)
-      for (let c = -1; c * sp <= W + sp; c++) pts.push([c * sp + (r % 2 ? sp / 2 : 0), r * sp * 0.866]);
-    let bonds = "", atoms = "";
-    pts.forEach(([x, y], i) => {
-      for (let j = i + 1; j < pts.length; j++) {
-        const [x2, y2] = pts[j];
-        if (Math.hypot(x2 - x, y2 - y) < sp * 1.05) bonds += `M${x.toFixed(1)} ${y.toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}`;
-      }
-      const d = (Math.hypot(x - hit[0], y - hit[1]) / 300).toFixed(2), j = (-(i * 0.137) % 0.5).toFixed(2);
-      atoms += `<circle class="at" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.4" style="animation-delay:${j}s,${d}s"/>`;
+  /* 03 decor film: cycles through real wood and stone textures from the product photos */
+  let decorList = [], decorI = 0, decorT = null;
+  function pickDecors() {
+    const lum = p => { const h = (p.rgb || "#888888").replace("#", ""); return parseInt(h.slice(0, 2), 16) * .3 + parseInt(h.slice(2, 4), 16) * .59 + parseInt(h.slice(4, 6), 16) * .11; };
+    const spread = (arr, n) => arr.length <= n ? arr : Array.from({ length: n }, (_, k) => arr[Math.round(k * (arr.length - 1) / (n - 1))]);
+    const floors = P.filter(p => p.cat === "floor" && p.tex).sort((x, y) => lum(y) - lum(x));
+    const walls = P.filter(p => p.cat === "wall" && p.tex).sort((x, y) => lum(y) - lum(x));
+    decorList = [...new Set([byId[vz.floor], ...spread(floors, 6), ...spread(walls, 3)].filter(Boolean))];
+  }
+  function decorName() {
+    const el = $(".layer__now"), p = decorList[decorI];
+    if (el && p) el.textContent = `${t("ana.showing")} ${nameOf(p)}${p.code ? " · " + p.code : ""}`;
+  }
+  function decorTick() {
+    const plate = $('.layer[data-k="2"] .plate'); if (!plate || decorList.length < 2) return;
+    const n = (decorI + 1) % decorList.length, src = texOf(decorList[n]).img;
+    want(src).then(ok => {
+      if (!ok) { decorI = n; return; }
+      const fx = $(".fx", plate); fx.style.backgroundImage = `url('${src}')`; fx.classList.add("is-in");
+      setTimeout(() => { plate.style.backgroundImage = `url('${src}')`; fx.classList.remove("is-in"); decorI = n; decorName(); }, 950);
     });
-    return `<svg class="lat" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g class="lat__g">` +
-      `<path class="bond" d="${bonds}"/>${atoms}</g><circle class="imp" cx="${hit[0]}" cy="${hit[1]}" r="12"/></svg>`;
-  })();
+  }
+  /* layer drawings (SVG in the plate's own plane) */
+  // 04 core: atom lattice that a pressure wave lights up but cannot dent. CFG.coreLattice: "hex" (honeycomb) or "triangle"
+  function latticeSVG(kind) {
+    const W = 310, H = 100, hit = [205, 50], pts = new Map(), bonds = new Set();
+    const key = (x, y) => `${Math.round(x * 2) / 2},${Math.round(y * 2) / 2}`;
+    const add = (v1, v2) => { const k1 = key(...v1), k2 = key(...v2); pts.set(k1, v1); pts.set(k2, v2); bonds.add(k1 < k2 ? k1 + "|" + k2 : k2 + "|" + k1); };
+    if (kind === "triangle") {
+      const sp = 22, list = [];
+      for (let r = 0; r * sp * 0.866 <= H + sp; r++) for (let c = -1; c * sp <= W + sp; c++) list.push([c * sp + (r % 2 ? sp / 2 : 0), r * sp * 0.866]);
+      list.forEach((v, i) => list.slice(i + 1).forEach(w => { if (Math.hypot(w[0] - v[0], w[1] - v[1]) < sp * 1.05) add(v, w); }));
+    } else {
+      const sd = 12, cw = sd * 1.5, ch = sd * Math.sqrt(3); // flat-top hexagons
+      for (let c = -1; c * cw <= W + sd; c++) for (let r = -1; r * ch <= H + ch; r++) {
+        const cx = c * cw, cy = r * ch + (Math.abs(c % 2) ? ch / 2 : 0);
+        const vs = [0, 1, 2, 3, 4, 5].map(k => [cx + sd * Math.cos(k * Math.PI / 3), cy + sd * Math.sin(k * Math.PI / 3)]);
+        vs.forEach((v, k) => add(v, vs[(k + 1) % 6]));
+      }
+    }
+    let path = "", atoms = "", i = 0;
+    bonds.forEach(bk => { const [k1, k2] = bk.split("|"), v1 = pts.get(k1), v2 = pts.get(k2); path += `M${v1[0].toFixed(1)} ${v1[1].toFixed(1)}L${v2[0].toFixed(1)} ${v2[1].toFixed(1)}`; });
+    pts.forEach(([x, y]) => {
+      if (x < -6 || x > W + 6 || y < -6 || y > H + 6) return;
+      const d = (Math.hypot(x - hit[0], y - hit[1]) / 300).toFixed(2), j = (-(i++ * 0.137) % 0.5).toFixed(2);
+      atoms += `<circle class="at" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${kind === "triangle" ? 3.4 : 2.8}" style="animation-delay:${j}s,${d}s"/>`;
+    });
+    return `<svg class="lat lat--${kind === "triangle" ? "tri" : "hex"}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g class="lat__g">` +
+      `<path class="bond" d="${path}"/>${atoms}</g><circle class="imp" cx="${hit[0]}" cy="${hit[1]}" r="12"/></svg>`;
+  }
+  const LATTICE = latticeSVG(CFG.coreLattice === "triangle" ? "triangle" : "hex");
+  // 05 underlay: shoe prints walk across in one direction; each fades as the next lands, its sound rings die out fast
+  const STEPS = [[46, 64, 1], [116, 38, -1], [186, 64, 1], [256, 38, -1]], STEP_T = 0.8;
   const FOOTSTEPS = (() => {
-    // bare footprint, toes pointing +x: ball, outer edge, heel and five toes; m = -1 mirrors it into a left foot
-    const foot = m => `<g transform="scale(1 ${m})"><ellipse cx="7" cy="-1" rx="11" ry="8.5"/><path d="M-4 3.5Q-12 7-20 5.5L-19 -1Q-11 1-4 -2Z"/>` +
-      `<ellipse cx="-20" cy="1.5" rx="7" ry="6.2"/><circle cx="21" cy="-6.5" r="3.4"/><circle cx="22.5" cy="-0.8" r="2.6"/>` +
-      `<circle cx="21.8" cy="4" r="2.3"/><circle cx="20" cy="8" r="2"/><circle cx="17" cy="11" r="1.8"/></g>`;
-    const step = (n, x, y, m) => `<g class="ring r${n}" transform="translate(${x} ${y})"><circle r="38"/><circle r="38"/><circle r="38"/></g>` +
-      `<g class="foot f${n}" transform="translate(${x} ${y}) rotate(-6) scale(1.6)">${foot(m)}</g>`;
-    return `<svg class="steps" viewBox="0 0 310 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${step(1, 100, 64, 1)}${step(2, 205, 36, -1)}</svg>`;
+    const shoe = m => `<g transform="scale(1 ${m})"><path class="sole" d="M-2 -9C8 -11 22 -10.5 27 -4.5C30 0 28.5 6 22 8C14 10.5 4 10 -2 8.5Q-4 0 -2 -9Z"/>` +
+      `<path class="sole" d="M-27 -6.5C-22 -8.5 -14 -8.5 -11 -6.5L-11 6.5C-14 8.5 -22 8.5 -27 6.5C-29.5 3 -29.5 -3 -27 -6.5Z"/>` +
+      `<path class="tread" d="M3 -8.5V8.5M8 -9.5V9.5M13 -9.5V9.5M18 -9V9M23 -6V6M-24 -5.5V5.5M-19 -7V7M-14 -7V7"/></g>`;
+    return `<svg class="steps" viewBox="0 0 310 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">` + STEPS.map(([x, y, m], n) =>
+      `<g class="ring" style="--dl:${(n * STEP_T).toFixed(1)}s" transform="translate(${x} ${y})"><circle r="34"/><circle r="34"/><circle r="34"/></g>` +
+      `<g class="foot" style="--dl:${(n * STEP_T).toFixed(1)}s" transform="translate(${x} ${y}) scale(1.25)">${shoe(m)}</g>`).join("") + `</svg>`;
+  })();
+  // front edge of the underlay in thin slices, so it dents only where a shoe lands (nearer steps dent deeper)
+  const SQUEEZE_EDGE = (() => {
+    const N = 48; let out = "";
+    for (let k = 0; k < N; k++) {
+      const x = (k + 0.5) / N * 310; let best = null;
+      STEPS.forEach(([sx, sy], n) => { const a = Math.exp(-((x - sx) ** 2) / (2 * 20 ** 2)) * (sy > 50 ? 1 : 0.55); if (!best || a > best[0]) best = [a, n]; });
+      out += `<b style="--a:${best[0].toFixed(2)};--dl:${(best[1] * STEP_T).toFixed(1)}s"></b>`;
+    }
+    return `<i class="edge edge--seg">${out}</i>`;
   })();
   function buildLayers() {
     const L = t("layers");
+    if (!decorList.length) pickDecors();
     $("#layers").innerHTML = L.map(([b, s], i) => `<li class="layer" data-k="${i}" style="--i:${i}">
-      <div class="layer__plate" aria-hidden="true"><div class="plate"><i class="fx">${i === 3 ? LATTICE : i === 4 ? FOOTSTEPS : ""}</i><span class="plate__n">0${i + 1}</span><i class="edge"></i><i class="edge edge--r"></i></div></div>
-      <div class="layer__txt"><span class="layer__n">0${i + 1}</span><div><b>${b}</b><small>${s}</small></div></div></li>`).join("");
-    if (decorSrc && READY.has(decorSrc)) setDecor();
+      <div class="layer__plate" aria-hidden="true"><div class="plate"><i class="fx">${i === 3 ? LATTICE : i === 4 ? FOOTSTEPS : ""}</i><span class="plate__n">0${i + 1}</span>${i === 4 ? SQUEEZE_EDGE : '<i class="edge"></i>'}<i class="edge edge--r"></i></div></div>
+      <div class="layer__txt"><span class="layer__n">0${i + 1}</span><div><b>${b}</b><small>${s}</small>${i === 2 ? '<em class="layer__now"></em>' : ""}</div></div></li>`).join("");
+    const cur = decorList[decorI]; if (cur && READY.has(texOf(cur).img)) { decorSrc = texOf(cur).img; setDecor(); } else if (decorSrc && READY.has(decorSrc)) setDecor();
+    decorName();
   }
   function anatomyScroll() {
     const sec = $("#anatomy"), r = sec.getBoundingClientRect();
     const pinned = innerWidth > 900 && innerHeight > 620;
-    // pinned (desktop): explode during the first 55% of the pinned scroll; phones: while the section scrolls into view
-    let p = pinned ? -r.top / Math.max(1, r.height - innerHeight) / 0.55 : (innerHeight - r.top) / (innerHeight * 0.75);
+    // pinned (desktop): explode during the first 60% of the pinned scroll; phones: while the section scrolls into view
+    let p = pinned ? -r.top / Math.max(1, r.height - innerHeight) / 0.6 : (innerHeight - r.top) / (innerHeight * 0.75);
     p = Math.min(1, Math.max(0, p));
     const e = 1 - Math.pow(1 - p, 3);
     const L = $("#layers"), row = L.firstElementChild;
     L.style.setProperty("--e", e.toFixed(3));
-    L.classList.toggle("is-live", e > 0.6 && r.bottom > 0 && r.top < innerHeight); // per-layer animations only while opened and on screen
+    const live = e > 0.6 && r.bottom > 0 && r.top < innerHeight; // per-layer animations only while opened and on screen
+    L.classList.toggle("is-live", live);
+    if (live && !decorT && !reduce) decorT = setInterval(decorTick, 3800);
+    if (!live && decorT) { clearInterval(decorT); decorT = null; }
     if (row) L.style.setProperty("--rh", row.offsetHeight + "px");
   }
   let counted = false;
