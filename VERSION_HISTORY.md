@@ -27,6 +27,16 @@
 
 ## Versions (newest first)
 
+### v0.2.4 — 2026-12-07
+- **Layer section on phones** (anything ≤900px wide or ≤620px tall):
+  - each layer is now a full-width slab with its number, name and description printed on the slab itself (it was a small plate with the text beside it);
+  - each slab tilts back 16° and keeps its front edge, so it still reads as 3D;
+  - per-layer text colour plus a soft gradient behind the words keep them readable over each surface and its animation: dark text on UV/wear/core, white on decor/underlay;
+  - the slabs start stacked and spread apart as the section scrolls in, like before; the right edge is hidden on phones;
+  - CSS only (the v0.2.4 block at the end of `css/style.css`); the desktop is untouched.
+- **Tested** in the preview at 375×812: the whole section, from title to stats, fits one screen, all five texts are readable (including the light and dark decor textures), and the animations still run behind the text. At 1280×720 the desktop layout is unchanged.
+- **Not tested:** a real phone, Safari/iOS (which handles 3D transforms a little differently), and landscape phones.
+
 ### v0.2.3 — 2026-12-07
 - **Layer section:**
   - plates are sized from the row height, so the bottom layer never leaves the screen (at 1280×720 the last plate ends at 687 of 720 px);
