@@ -4,3 +4,5 @@ logs/
 .claude/
 .DS_Store
 __pycache__/
+# raw factory downloads (rebuild with tools/fetch_factory.py)
+assets/factory-raw/

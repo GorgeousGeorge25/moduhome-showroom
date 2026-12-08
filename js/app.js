@@ -401,7 +401,8 @@
   new IntersectionObserver(es => es.forEach(e => e.isIntersecting && countUp()), { threshold: 0.3 }).observe($(".stats"));
 
   /* ---------------- showroom grid ---------------- */
-  const state = { cat: "all", tag: null, q: "", shown: 0 };
+  const urlCat = new URLSearchParams(location.search).get("cat"); // products.html?cat=floor|wall|acoustic (links from the home page)
+  const state = { cat: ["floor", "wall", "acoustic"].includes(urlCat) ? urlCat : "all", tag: null, q: "", shown: 0 };
   const PAGE = () => (innerWidth < 640 ? 10 : 16);
   function filtered() {
     const q = state.q.trim().toLowerCase();
@@ -731,7 +732,7 @@
   };
   burger.addEventListener("click", () => setMenu(!menu.classList.contains("is-open")));
   // menu links: close the menu (which also undoes its history entry), then scroll — no extra "#hash" entry
-  $$("#menu a").forEach(a => a.addEventListener("click", e => { e.preventDefault(); menuGo = a.getAttribute("href"); setMenu(false); }));
+  $$("#menu a").forEach(a => a.addEventListener("click", e => { if (!a.getAttribute("href").startsWith("#")) return; e.preventDefault(); menuGo = a.getAttribute("href"); setMenu(false); }));
 
   if (finePointer && !reduce) {
     const cur = $(".cursor"), lab = $(".cursor__label"); let mx = -100, my = -100, cx = -100, cy = -100;
@@ -756,5 +757,8 @@
   $("#ftMail").textContent = CFG.email; $("#ftMail").href = "mailto:" + CFG.email; $("#ftPhone").textContent = CFG.phone;
   const contactSrc = DATA.contactBg || (DATA.hero[1] || DATA.hero[0] || {}).img || "";
   applyLang(); onScroll();
-  runLoader(() => { buildHero(); startBackground(); setTimeout(() => $(".hero__title") && $(".hero__title").classList.add("is-shown"), 200); });
+  runLoader(() => { buildHero(); startBackground();
+    // arriving with a #section (e.g. from the home page): the loader blocked scrolling, so jump there now
+    const target = location.hash.length > 1 && document.getElementById(location.hash.slice(1)); if (target) target.scrollIntoView();
+    setTimeout(() => $(".hero__title") && $(".hero__title").classList.add("is-shown"), 200); });
 })();

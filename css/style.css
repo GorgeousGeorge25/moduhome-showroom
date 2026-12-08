@@ -248,7 +248,7 @@ body.menu-open .nav{color:var(--paper);background:transparent;box-shadow:none;-w
 /* ---------- footer ---------- */
 .footer{background:var(--ink);color:var(--paper);padding:70px var(--pad) 30px;display:grid;grid-template-columns:1fr 1fr;gap:40px}
 .footer__brand p{color:rgba(242,238,231,.55);max-width:320px;margin:18px 0 0;font-size:14px}
-.footer__cols{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.footer__cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:24px}
 .footer h4{font:600 11px/1 var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--accent);margin:0 0 16px}
 .footer__cols a,.footer__cols span{display:block;font-size:14px;color:rgba(242,238,231,.75);padding:4px 0}
 .footer__cols a:hover{color:#fff}
@@ -316,6 +316,7 @@ body.menu-open .nav{color:var(--paper);background:transparent;box-shadow:none;-w
 
 /* ---------- responsive ---------- */
 @media (max-width:1100px){
+  .nav__links{gap:18px}
   .grid{grid-template-columns:repeat(3,1fr)}
 }
 @media (max-width:900px){
