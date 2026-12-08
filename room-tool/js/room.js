@@ -14,6 +14,8 @@ const DEMOS = [
   "../assets/clean/floor/spc-vinyl-plank/01.jpg", "../assets/clean/floor/spc-floors/01.jpg",
 ];
 const MATS = (window.ROOM_MATERIALS || { items: [] }).items;
+const DEG = Math.PI / 180;
+const DEBUG = /[?&]debug\b/.test(location.search);   // ?debug: draw the old floor's detected lines
 
 /* ---------- i18n ---------- */
 const T = {
@@ -78,7 +80,7 @@ const S = {
   surface: "floor", tool: "add",
   floor: { ops: [], alpha: null }, walls: [], wallCur: -1, planes: [], wallIndex: null,
   mat: { floor: null, wall: null }, filter: { floor: "all", wall: "all" },
-  adj: { horizon: 0, fov: 26, roll: 0, size: 1, light: 1 }, across: true, vp: null, edgeLine: null,
+  adj: { horizon: 0, fov: 26, roll: 0, size: 1, light: 1 }, across: true, calib: null, edgeLine: null, userAdj: false, userDir: false,
   split: 0, gridUntil: 0, tintUntil: 0, embedded: false, jobs: 0,
 };
 let R = null, worker = null, workerReady = null, msgId = 0;
@@ -176,97 +178,64 @@ function toFloor(x, y, c) {
   return [d[0] * k, d[2] * k];
 }
 
-/* ---------- eye level from the photo ----------
-   Lines of the existing floor (plank joints, tile joints, skirting) that run away from the camera all meet in one
-   vanishing point, and that point lies on the horizon (eye level). Found with a Hough transform on the floor's
-   edges + a vote for the point most lines pass through. The same point also tells which way the old planks run. */
-function estimateHorizon(F) {
-  const k = Math.min(1, 420 / Math.max(S.W, S.H)), w = Math.round(S.W * k), h = Math.round(S.H * k);
-  const g = new Float32Array(w * h), m = new Float32Array(w * h);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const sx = Math.min(S.W - 1, Math.round(x / k)), sy = Math.min(S.H - 1, Math.round(y / k));
-    g[y * w + x] = S.gray[sy * S.W + sx]; m[y * w + x] = F[sy * S.W + sx];
-  }
-  const gs = boxBlur(g, w, h, 1), mm = boxBlur(m, w, h, 3);
-  const edges = [];
-  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
-    const i = y * w + x;
-    if (mm[i] < .97) continue;                               // well inside the floor (not its outline)
-    const gx = gs[i + 1 - w] + 2 * gs[i + 1] + gs[i + 1 + w] - gs[i - 1 - w] - 2 * gs[i - 1] - gs[i - 1 + w];
-    const gy = gs[i + w - 1] + 2 * gs[i + w] + gs[i + w + 1] - gs[i - w - 1] - 2 * gs[i - w] - gs[i - w + 1];
-    const mag = Math.hypot(gx, gy);
-    if (mag > .06) edges.push([x, y, Math.atan2(gy, gx), mag]);
-  }
-  if (edges.length < 80) return null;
-  edges.sort((a, b) => b[3] - a[3]);
-  const E = edges.slice(0, Math.max(400, Math.floor(edges.length * .35)));
-  const NT = 180, diag = Math.ceil(Math.hypot(w, h)), acc = new Float32Array(NT * diag * 2);
-  const cs = [], sn = [];
-  for (let t = 0; t < NT; t++) { cs.push(Math.cos(t * Math.PI / NT)); sn.push(Math.sin(t * Math.PI / NT)); }
-  E.forEach(([x, y, ang]) => {
-    // vote only near the gradient direction (the line normal)
-    let tn = Math.round(((ang % Math.PI) + Math.PI) % Math.PI / Math.PI * NT);
-    for (let d = -3; d <= 3; d++) {
-      const t = (tn + d + NT) % NT, r = Math.round(x * cs[t] + y * sn[t]) + diag;
-      acc[t * diag * 2 + r] += 1;
-    }
-  });
-  const lines = [];
-  for (let n = 0; n < 40; n++) {
-    let bi = -1, bv = 0;
-    for (let i = 0; i < acc.length; i++) if (acc[i] > bv) { bv = acc[i]; bi = i; }
-    if (bv < 12) break;
-    const t = Math.floor(bi / (diag * 2)), r = bi % (diag * 2) - diag;
-    for (let dt = -4; dt <= 4; dt++) for (let dr = -6; dr <= 6; dr++) {
-      const tt = (t + dt + NT) % NT, rr = r + dr + diag; if (rr >= 0 && rr < diag * 2) acc[tt * diag * 2 + rr] = 0;
-    }
-    const th = t * Math.PI / NT;               // line: x cos th + y sin th = r ; its direction is (-sin, cos)
-    const slopeDeg = Math.abs(((th * 180 / Math.PI) % 180) - 90);  // 0 = horizontal line in the image
-    if (slopeDeg < 10) continue;               // joints across the view carry no eye-level information
-    lines.push({ c: Math.cos(th), s: Math.sin(th), r, wgt: bv });
-  }
-  if (lines.length < 3) return null;
-  let best = null;
-  for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) {
-    const a = lines[i], b = lines[j], det = a.c * b.s - a.s * b.c;
-    if (Math.abs(det) < 1e-3) continue;
-    const vx = (a.r * b.s - a.s * b.r) / det, vy = (a.c * b.r - a.r * b.c) / det;
-    if (vy > h * .75 || vy < -h * 3 || Math.abs(vx - w / 2) > w * 4) continue;
-    let score = 0, n = 0;
-    lines.forEach(L => { const d = Math.abs(vx * L.c + vy * L.s - L.r); if (d < 2.5 + .012 * Math.hypot(vx - w / 2, vy - h / 2)) { score += L.wgt; n++; } });
-    if (n >= 3 && (!best || score > best.score)) best = { vx, vy, score, n };
-  }
-  if (!best) return null;
-  return { x: best.vx / k, y: best.vy / k, n: best.n };
-}
 function floorTopRow(F) {
   const rows = [];
   for (let x = 0; x < S.W; x += 4) { for (let y = 0; y < S.H; y++) if (F[y * S.W + x] > .5) { rows.push(y); break; } }
   rows.sort((a, b) => a - b);
   return rows.length ? rows[Math.floor(rows.length * .5)] : S.H * .5;
 }
-function autoPerspective() {
+/* Eye level, horizon tilt, lens and the direction of the old floor, measured from the old floor's joints
+   (calib.js). If the old floor shows too few straight lines, eye level falls back to a little above where the floor
+   ends, the lens to EXIF / 26 mm and tilt to 0. keepUser: leave sliders / direction the visitor has set alone. */
+function autoPerspective(keepUser) {
   const F = S.floor.alpha; if (!F) return;
-  let vp = estimateHorizon(F);
-  const c0 = cam(), top = floorTopRow(F);
-  // the eye level is always above every visible bit of floor; a point below that is a false match
-  if (vp && (vp.n < 4 || vp.y > top - .02 * S.H)) { console.info("[room] vanishing point rejected", vp); vp = null; }
-  let yh;
-  if (vp) yh = vp.y;
-  else yh = top - .3 * c0.focal;   // no lines on the old floor: eye level a little above where the floor ends
-  S.vp = vp;
+  const t0 = performance.now();
   S.edgeLine = floorEdgeLine(F);
-  S.adj.horizon = Math.max(-1, Math.min(1, (S.H / 2 - yh) / S.H));
-  syncSliders();
-  // default direction: follow the old floor if its lines are visible, otherwise run away from the camera
-  const ax = wallAxis();
-  if (vp) {
-    const c = cam(), d = rayOf(vp.x, vp.y, c), old = Math.atan2(d[0], d[2]);
-    const diff = Math.abs(((old - ax.yaw) % Math.PI + Math.PI * 1.5) % Math.PI - Math.PI / 2);
-    S.across = diff > Math.PI / 4;
-  } else S.across = Math.abs(Math.sin(ax.yaw)) > .7;
-  syncDir();
-  console.info("[room] eye level", vp ? "from vanishing point" : "from floor edge", Math.round(yh), vp, "wall axis", ax);
+  const userSet = keepUser && S.userAdj;
+  let res = null;
+  if (!userSet && window.FloorCalib) {
+    try {
+      const segs = FloorCalib.segments(S.gray, F, S.W, S.H, { side: 1000 });
+      const room = FloorCalib.segments(S.gray, F, S.W, S.H, { side: 1000, rest: true });
+      const top = [];
+      for (let x = 0; x < S.W; x += Math.max(4, Math.round(S.W / 60))) { for (let y = 0; y < S.H; y++) if (F[y * S.W + x] > .5) { top.push([x, y]); break; } }
+      const diag = Math.hypot(S.W, S.H), fov0 = S.exifFocal || 26;
+      res = FloorCalib.fit(segs, { W: S.W, H: S.H, f0: fov0 / 43.27 * diag, fExif: !!S.exifFocal, top, room, kRoll: .015,
+                               yh0: floorTopRow(F) - .3 * fov0 / 43.27 * diag });
+      if (res && /[?&]debug=force\b/.test(location.search)) res.ok = true;   // testing: show the measurement even if weak
+      if (res && res.ok) {
+        const mm = Math.max(14, Math.min(50, res.f / diag * 43.27));
+        const f = mm / 43.27 * diag;
+        S.adj.fov = Math.round(mm * 2) / 2;
+        S.adj.roll = Math.max(-8, Math.min(8, res.roll / DEG));
+        S.adj.horizon = Math.max(-1, Math.min(1, f * Math.tan(res.pitch) / S.H));
+      }
+    } catch (e) { console.warn("[room] floor calibration failed", e); res = null; }
+  }
+  if (!userSet) {
+    S.calib = res && res.ok ? res : null; S.calibDbg = res;
+    if (!S.calib) {
+      // no usable lines on the old floor: eye level a little above where the floor ends
+      const c0 = cam(), yh = floorTopRow(F) - .3 * c0.focal;
+      S.adj.horizon = Math.max(-1, Math.min(1, (S.H / 2 - yh) / S.H));
+    }
+    syncSliders();
+  }
+  // default direction: like the old floor's long joints if visible, otherwise running away from the camera
+  if (!(keepUser && S.userDir)) {
+    const ax = wallAxis();
+    if (S.calib) {
+      const old = S.calib.yaw + S.calib.major * Math.PI / 2;
+      const diff = Math.abs(((old - ax.yaw) % Math.PI + Math.PI * 1.5) % Math.PI - Math.PI / 2);
+      S.across = diff > Math.PI / 4;
+    } else S.across = Math.abs(Math.sin(ax.yaw)) > .7;
+    syncDir();
+  }
+  const r = S.calib;
+  console.info("[room] perspective", r ? "from old floor" : "fallback", Math.round(performance.now() - t0) + " ms",
+    r ? { pitch: +(r.pitch / DEG).toFixed(2), roll: +(r.roll / DEG).toFixed(2), lensMm: S.adj.fov, yaw: +(r.yaw / DEG).toFixed(2),
+          lines: r.nA + "+" + r.nB, upright: r.nV, explained: +r.frac.toFixed(2), exLines: +r.fracLines.toFixed(2), exTex: +r.fracTex.toFixed(2), lensMeasured: r.lensMeasured } : (res ? { lines: res.nA + "+" + res.nB, explained: +res.frac.toFixed(2), exLines: +res.fracLines.toFixed(2), exTex: +res.fracTex.toFixed(2), pitch: +(res.pitch / DEG).toFixed(2), yaw: +(res.yaw / DEG).toFixed(2) } : "too few lines"),
+    "axis", wallAxis());
 }
 /* the straight line where the floor stops at the back (wall base / skirting), in image coordinates */
 function floorEdgeLine(F) {
@@ -278,18 +247,34 @@ function floorEdgeLine(F) {
   const L = fitLine(pts, Math.max(2, S.W * .003), 300);
   return L && L.inl.length >= Math.max(20, pts.length * .15) ? L : null;
 }
-/* Planks and tiles are always laid square to the walls. Returns the wall direction on the floor (yaw, radians):
-   from a fitted wall plane, else from the floor's back edge, else the old floor's lines, else a wall facing us. */
+/* Planks and tiles are always laid square to the walls. Returns the wall direction on the floor (yaw, radians).
+   Sources, best first: a wall the visitor marked (its fitted plane), the old floor's joints (calib.js), the
+   floor's back edge, a wall facing the camera. The old floor was laid square to the same walls and its many joints
+   give a more exact direction than one wall line, so a marked wall within 12° of it is snapped to it; a marked
+   wall further off wins (old floor laid on the diagonal). The floor's back edge only picks which of the two old
+   floor directions counts as "along the wall": it often runs along furniture, so it never overrides the joints.
+   (Herringbone / chevron old floors fail calib.js's consistency check and are not used.) */
 function wallAxis() {
-  const c = cam();
+  const c = cam(), fl = S.calib ? S.calib.yaw : null, Q = Math.PI / 2;
+  const offOld = (yaw) => { const k = Math.round((yaw - fl) / Q); return { d: yaw - (fl + k * Q), snapped: fl + k * Q }; };
   const pl = S.planes.find(p => !p.flat);
-  if (pl) return { yaw: Math.atan2(pl.dir[0], pl.dir[1]), from: "wall" };
+  if (pl) {
+    const yaw = Math.atan2(pl.dir[0], pl.dir[1]);
+    if (fl == null) return { yaw, from: "wall" };
+    const o = offOld(yaw);
+    return Math.abs(o.d) < 12 * DEG ? { yaw: o.snapped, from: "wall + old floor" } : { yaw, from: "wall" };
+  }
+  let edge = null;
   const L = S.edgeLine;
   if (L) {
     const p0 = toFloor(L.x0, L.m * L.x0 + L.c, c), p1 = toFloor(L.x1, L.m * L.x1 + L.c, c);
-    if (p0 && p1 && Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) > .3) return { yaw: Math.atan2(p1[0] - p0[0], p1[1] - p0[1]), from: "edge" };
+    if (p0 && p1 && Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) > .3) edge = Math.atan2(p1[0] - p0[0], p1[1] - p0[1]);
   }
-  if (S.vp) { const d = rayOf(S.vp.x, S.vp.y, c); return { yaw: Math.atan2(d[0], d[2]) + Math.PI / 2, from: "old floor" }; }
+  if (fl != null) {
+    if (edge != null) return { yaw: offOld(edge).snapped, from: "old floor" + (Math.abs(offOld(edge).d) < 12 * DEG ? " + edge" : "") };
+    return { yaw: Math.abs(Math.sin(fl)) >= Math.abs(Math.sin(fl + Q)) ? fl : fl + Q, from: "old floor" };
+  }
+  if (edge != null) return { yaw: edge, from: "edge" };
   return { yaw: Math.PI / 2, from: "default" };
 }
 function plankYaw() { return wallAxis().yaw + (S.across ? Math.PI / 2 : 0); }
@@ -594,6 +579,33 @@ function drawOverlay() {
     g.fillStyle = "#fff"; g.fillRect(x - 4.5 * sc, y - 1 * sc, 9 * sc, 2 * sc);
     if (l) g.fillRect(x - 1 * sc, y - 4.5 * sc, 2 * sc, 9 * sc);
   });
+  if (DEBUG && S.calibDbg) {
+    // detected line pieces of the old floor: orange = family A, blue = family B, grey = not used
+    const C = S.calibDbg;
+    C.segs.forEach((sg, i) => {
+      const l = C.lab[i];
+      g.strokeStyle = l === 1 ? "rgba(255,120,40,.95)" : l === 2 ? "rgba(40,160,255,.95)" : "rgba(200,200,200,.5)";
+      g.lineWidth = (l ? 2.5 : 1) * sc; g.beginPath(); g.moveTo(sg.x0, sg.y0); g.lineTo(sg.x1, sg.y1); g.stroke();
+    });
+    C.room.forEach((sg, i) => {   // rest of the room: green = upright, orange/blue = along the floor's directions
+      const l = C.labR[i]; if (!l) return;
+      g.strokeStyle = l === 3 ? "rgba(60,220,90,.95)" : l === 1 ? "rgba(255,120,40,.7)" : "rgba(40,160,255,.7)";
+      g.lineWidth = 2 * sc; g.beginPath(); g.moveTo(sg.x0, sg.y0); g.lineTo(sg.x1, sg.y1); g.stroke();
+    });
+  }
+  if (DEBUG && S.floor.alpha && window.FloorCalib) {
+    // the directions the NEW planks will take (white), from the camera and yaw actually used for drawing
+    const c = cam(), P = { f: c.focal, pitch: c.pitch, roll: c.roll, yaw: plankYaw() };
+    const V = FloorCalib.vps(P, S.W, S.H), st = Math.round(Math.max(S.W, S.H) / 16), F = S.floor.alpha;
+    g.strokeStyle = "rgba(255,255,255,.9)"; g.lineWidth = 1.5 * sc;
+    for (let y = st / 2; y < S.H; y += st) for (let x = st / 2; x < S.W; x += st) {
+      if (F[(y | 0) * S.W + (x | 0)] < .5) continue;
+      V.forEach(v => {
+        let dx = v[0] - x * v[2], dy = v[1] - y * v[2]; const n = Math.hypot(dx, dy) || 1; dx /= n; dy /= n;
+        g.beginPath(); g.moveTo(x - dx * st * .4, y - dy * st * .4); g.lineTo(x + dx * st * .4, y + dy * st * .4); g.stroke();
+      });
+    }
+  }
   if (performance.now() < S.gridUntil) {
     const yh = S.H / 2 - S.adj.horizon * S.H;
     g.setLineDash([10 * sc, 8 * sc]); g.lineWidth = 2 * sc; g.strokeStyle = "rgba(255,210,140,.95)";
@@ -618,7 +630,7 @@ async function openPhoto(blobOrUrl) {
     g.imageSmoothingQuality = "high"; g.drawImage(bmp, 0, 0, W, H);
     Object.assign(S, { img: cv, W, H, exifFocal: focal, floor: newSurface(), walls: [], wallCur: -1,
                        planes: [], wallIndex: null, split: 0, embedded: false });
-    S.adj = { horizon: 0, fov: focal || 26, roll: 0, size: 1, light: 1 }; S.vp = null; S.edgeLine = null;
+    S.adj = { horizon: 0, fov: focal || 26, roll: 0, size: 1, light: 1 }; S.calib = null; S.edgeLine = null; S.userAdj = false; S.userDir = false;
     syncSliders();
     const px = g.getImageData(0, 0, W, H).data, n = W * H;
     S.gray = new Float32Array(n); S.lum = new Float32Array(n);
@@ -688,7 +700,7 @@ async function tap(x, y) {
   if (S.surface === "floor") {
     if (!add && !S.floor.ops.length) return;
     await addOp(S.floor, x, y, add);
-    if (S.floor.ops.length === 1) autoPerspective(); else if (S.floor.alpha) S.edgeLine = floorEdgeLine(S.floor.alpha);
+    if (S.floor.alpha) autoPerspective(true);   // more floor = more old joints to measure
     if (S.walls.length) buildPlanes();
   } else {
     let w = S.walls[S.wallCur];
@@ -701,7 +713,7 @@ async function tap(x, y) {
 }
 function undo() {
   if (S.jobs > 0) return;
-  if (S.surface === "floor") { S.floor.ops.pop(); compose(S.floor); if (S.walls.length) buildPlanes(); }
+  if (S.surface === "floor") { S.floor.ops.pop(); compose(S.floor); if (S.floor.alpha) autoPerspective(true); if (S.walls.length) buildPlanes(); }
   else {
     const w = S.walls[S.wallCur]; if (!w) return;
     w.ops.pop(); compose(w);
@@ -762,15 +774,16 @@ function bind() {
   ["horizon", "fov", "roll", "size", "light"].forEach(k => {
     $("#" + k).addEventListener("input", (e) => {
       S.adj[k] = +e.target.value;
+      if (k === "horizon" || k === "fov" || k === "roll") S.userAdj = true;
       if (k !== "light") S.gridUntil = performance.now() + 1500;
       if (k === "horizon" || k === "fov" || k === "roll" || k === "size") { if (S.walls.length) buildPlanes(); }
       if (S.walls.length && (k === "horizon" || k === "fov" || k === "roll")) updateSurfaces(); else draw();
     });
   });
-  $("#resetAdj").onclick = () => { S.adj = { horizon: 0, fov: S.exifFocal || 26, roll: 0, size: 1, light: 1 };
+  $("#resetAdj").onclick = () => { S.adj = { horizon: 0, fov: S.exifFocal || 26, roll: 0, size: 1, light: 1 }; S.userAdj = false; S.userDir = false;
     autoPerspective(); if (S.walls.length) { buildPlanes(); updateSurfaces(); } else draw(); };
   $("#dir").onclick = (e) => { const b = e.target.closest("[data-dir]"); if (!b) return;
-    S.across = b.dataset.dir === "across"; syncDir(); S.gridUntil = performance.now() + 1200; draw(); };
+    S.across = b.dataset.dir === "across"; S.userDir = true; syncDir(); S.gridUntil = performance.now() + 1200; draw(); };
 
   // tap on the photo (ignore drags)
   const ov = $("#ov"); let down = null;
@@ -815,4 +828,5 @@ function bind() {
 }
 bind();
 window.__room = S; // for debugging in the browser console
+if (DEBUG) window.__roomDraw = draw;
 })();
